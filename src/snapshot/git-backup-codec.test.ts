@@ -164,3 +164,43 @@ it("requires SQLite to account for the whole schema entry before publishing the 
   expect(await fs.readFile(sourcePath)).toEqual(sourceBytes);
   expect(await fs.readFile(otherPath)).toEqual(otherBytes);
 });
+
+it("splits an oversized table at row boundaries and restores it from every part", async () => {
+  createGlobalDatabase(sourcePath);
+  withDatabase(sourcePath, (source) => {
+    source.exec("CREATE TABLE sample (id INTEGER PRIMARY KEY, value TEXT NOT NULL)");
+    const insert = source.prepare("INSERT INTO sample (id, value) VALUES (?, ?)");
+    for (let id = 1; id <= 8; id += 1) {
+      insert.run(id, `${id}:${"x".repeat(20_000)}`);
+    }
+  });
+
+  const manifest = await dumpGitBackupDatabase({
+    snapshotPath: sourcePath,
+    outputPath,
+    identity: { role: "global" },
+    tablePartMaxBytes: 64 * 1024,
+  });
+  expect(manifest.tables.sample).toMatchObject({ rows: 8, parts: 3 });
+  const tableFiles = (await fs.readdir(path.join(outputPath, "tables")))
+    .filter((name) => name.startsWith("sample."))
+    .toSorted();
+  expect(tableFiles).toEqual([
+    "sample.jsonl",
+    "sample.part-00001.jsonl",
+    "sample.part-00002.jsonl",
+  ]);
+  for (const name of tableFiles) {
+    const stat = await fs.stat(path.join(outputPath, "tables", name));
+    expect(stat.size).toBeLessThanOrEqual(64 * 1024);
+  }
+
+  const restored = await restore({ role: "global" });
+  expect(restored.tables.find((table) => table.table === "sample")).toMatchObject({
+    rows: 8,
+    ok: true,
+  });
+  expectDatabaseRows(targetPath, {
+    "SELECT count(*) AS rows FROM sample": [{ rows: 8 }],
+  });
+});

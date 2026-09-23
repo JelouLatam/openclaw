@@ -16,6 +16,7 @@ import {
   parseGitBackupManifest,
   type GitBackupManifest,
 } from "./git-backup-codec.js";
+import { gitBackupTablePartPath } from "./git-backup-table-parts.js";
 
 export type GitBackupScopeUpdate = {
   relative: string;
@@ -42,7 +43,11 @@ export function gitBackupArtifactFiles(manifest: GitBackupManifest): string[] {
   return [
     GIT_BACKUP_MANIFEST,
     GIT_BACKUP_SCHEMA,
-    ...Object.keys(manifest.tables).map((table) => path.join(GIT_BACKUP_TABLES, `${table}.jsonl`)),
+    ...Object.entries(manifest.tables).flatMap(([table, digest]) =>
+      Array.from({ length: digest.parts ?? 1 }, (_, index) =>
+        gitBackupTablePartPath(path.join(GIT_BACKUP_TABLES, `${table}.jsonl`), index),
+      ),
+    ),
   ];
 }
 

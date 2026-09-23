@@ -1,9 +1,7 @@
 import { createHash } from "node:crypto";
-import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { finished } from "node:stream/promises";
 import { openNodeSqliteDatabase } from "../infra/node-sqlite.js";
 import { applyPrivateModeSync } from "../infra/private-mode.js";
 import { repairCanonicalSqliteIndexes } from "../infra/sqlite-index-schema.js";
@@ -17,7 +15,6 @@ import {
   quoteSqliteIdentifier as quoteIdentifier,
 } from "../infra/sqlite-schema-sql.js";
 import { publishVerifiedSqliteFile } from "../infra/sqlite-snapshot.js";
-import { decodeUtf8Chunks } from "../infra/utf8-input.js";
 import { normalizeAgentId } from "../routing/session-key.js";
 import { defaultRuntime } from "../runtime.js";
 import { assertOpenClawAgentDatabaseOwner } from "../state/openclaw-agent-db-maintenance.js";
@@ -34,6 +31,12 @@ import {
 } from "../state/openclaw-state-db-schema-version.js";
 import { getOpenClawStateRuntimeSchema } from "../state/openclaw-state-schema-compatibility.js";
 import { gitBackupRedaction, redactGitBackupRow } from "./git-backup-sanitizer.js";
+import {
+  gitBackupTablePartPaths,
+  isValidGitBackupTableParts,
+  openGitBackupTablePartWriter,
+  readGitBackupTableRecords,
+} from "./git-backup-table-parts.js";
 import { hashSnapshotArtifact } from "./manifest.js";
 import { buildSnapshotValidator } from "./openclaw-snapshot-copy.js";
 import { assertFreshRestoreTarget, assertNoSqliteSidecarsSync } from "./restore-paths.js";
@@ -64,7 +67,7 @@ export type GitBackupManifest = {
   userVersion: number;
   excludedTables: string[];
   excludedConfigStateKeyPrefixes: string[];
-  tables: Record<string, { rows: number; sha256: string }>;
+  tables: Record<string, GitBackupTableDigest>;
 };
 
 type GitBackupTableResult = {
@@ -145,7 +148,7 @@ function isVirtualShadow(name: string, virtualTables: readonly string[]): boolea
 // Bound table I/O by a batch plus the largest row, never by the complete table.
 const TABLE_BATCH_BYTES = 1024 * 1024;
 type TableColumn = { name: string; pk: number };
-type GitBackupTableDigest = { rows: number; sha256: string };
+type GitBackupTableDigest = { rows: number; sha256: string; parts?: number };
 
 function readTableColumns(database: DatabaseSync, table: string): TableColumn[] {
   return database
@@ -165,6 +168,7 @@ async function serializeGitBackupTable(
   table: string,
   outputPath?: string,
   rowFilter?: (row: Record<string, unknown>) => boolean,
+  partMaxBytes?: number,
 ): Promise<GitBackupTableDigest> {
   const columns = readTableColumns(database, table);
   if (columns.length === 0) {
@@ -186,14 +190,14 @@ async function serializeGitBackupTable(
        FROM ${quoteIdentifier(table)} AS source ORDER BY ${orderBy}`,
   );
   statement.setReadBigInts(true);
-  const output = outputPath ? await fs.open(outputPath, "wx", 0o600) : undefined;
+  const output = await openGitBackupTablePartWriter(outputPath, table, partMaxBytes);
   const hash = createHash("sha256");
   const pending: string[] = [];
   let pendingBytes = 0;
   let rows = 0;
   const flush = async () => {
     if (output && pending.length > 0) {
-      await output.writeFile(pending.join(""));
+      await output.write(pending.join(""));
       pending.length = 0;
       pendingBytes = 0;
     }
@@ -215,15 +219,16 @@ async function serializeGitBackupTable(
       hash.update(line);
       rows += 1;
       if (output) {
+        const lineBytes = await output.reserve(line, flush);
         pending.push(line);
-        pendingBytes += Buffer.byteLength(line);
+        pendingBytes += lineBytes;
         if (pendingBytes >= TABLE_BATCH_BYTES) {
           await flush();
         }
       }
     }
     await flush();
-    return { rows, sha256: hash.digest("hex") };
+    return { rows, sha256: hash.digest("hex"), ...output?.digest() };
   } finally {
     await output?.close();
   }
@@ -243,6 +248,7 @@ export async function dumpGitBackupDatabase(params: {
   identity: GitBackupIdentity;
   excludeSecrets?: boolean;
   physicalEngine?: "sqlite" | "postgres";
+  tablePartMaxBytes?: number;
 }): Promise<GitBackupManifest> {
   const identity = normalizeIdentity(params.identity);
   const { captureGitPostgresBackup } = await import("./database-backup.js");
@@ -288,7 +294,7 @@ export async function dumpGitBackupDatabase(params: {
     await fs.rm(params.outputPath, { recursive: true, force: true });
     const tablesPath = path.join(params.outputPath, GIT_BACKUP_TABLES);
     await fs.mkdir(tablesPath, { recursive: true, mode: 0o700 });
-    const tables: Record<string, { rows: number; sha256: string }> = {};
+    const tables: Record<string, GitBackupTableDigest> = {};
     for (const table of dataTables) {
       const rowFilter =
         params.excludeSecrets === true
@@ -300,6 +306,7 @@ export async function dumpGitBackupDatabase(params: {
         table,
         path.join(tablesPath, `${table}.jsonl`),
         rowFilter,
+        params.tablePartMaxBytes,
       );
     }
     const manifest: GitBackupManifest = {
@@ -371,7 +378,8 @@ export function parseGitBackupManifest(value: string, source: string): GitBackup
     if (
       !Number.isSafeInteger(entry.rows) ||
       entry.rows < 0 ||
-      !/^[a-f0-9]{64}$/u.test(entry.sha256)
+      !/^[a-f0-9]{64}$/u.test(entry.sha256) ||
+      !isValidGitBackupTableParts(entry.parts)
     ) {
       throw new Error(`Git backup manifest has an invalid table entry: ${table}`);
     }
@@ -504,16 +512,14 @@ function validateRestoredOwner(
 async function loadGitBackupTable(
   database: DatabaseSync,
   table: string,
-  inputPath: string,
+  inputPaths: readonly string[],
 ): Promise<GitBackupTableDigest> {
   const columns = readTableColumns(database, table);
   const statement = database.prepare(
     `INSERT INTO ${quoteIdentifier(table)} (${columns.map((column) => quoteIdentifier(column.name)).join(", ")})
      VALUES (${columns.map(() => "?").join(", ")})`,
   );
-  const input = fsSync.createReadStream(inputPath);
   const hash = createHash("sha256");
-  input.on("data", (chunk: Buffer) => hash.update(chunk));
   const pending: Array<ReturnType<typeof decodeSqliteValue>[]> = [];
   let pendingBytes = 0;
   let rows = 0;
@@ -549,29 +555,13 @@ async function loadGitBackupTable(
       flush();
     }
   };
-  try {
-    let remainder = "";
-    // JSONL records end at LF. U+2028/U+2029 are valid JSON string contents.
-    for await (const decoded of decodeUtf8Chunks(input, inputPath)) {
-      remainder += decoded;
-      let start = 0;
-      for (
-        let newline = remainder.indexOf("\n");
-        newline !== -1;
-        newline = remainder.indexOf("\n", start)
-      ) {
-        loadLine(remainder.slice(start, newline));
-        start = newline + 1;
-      }
-      remainder = remainder.slice(start);
+  for await (const records of readGitBackupTableRecords(inputPaths, hash)) {
+    for (const record of records) {
+      loadLine(record);
     }
-    loadLine(remainder);
-    flush();
-    return { rows, sha256: hash.digest("hex") };
-  } finally {
-    input.destroy();
-    await finished(input).catch(() => undefined);
   }
+  flush();
+  return { rows, sha256: hash.digest("hex") };
 }
 
 /** Restore one materialized Git snapshot scope into a fresh SQLite file. */
@@ -641,10 +631,11 @@ export async function restoreGitBackupDirectory(params: {
     execSchemaStatements(database, [...plainTables, ...indexes]);
     for (const [table, expected] of Object.entries(manifest.tables)) {
       requireSafeTableName(table);
+      const tablePath = path.join(params.sourcePath, GIT_BACKUP_TABLES, `${table}.jsonl`);
       const actual = await loadGitBackupTable(
         database,
         table,
-        path.join(params.sourcePath, GIT_BACKUP_TABLES, `${table}.jsonl`),
+        gitBackupTablePartPaths(tablePath, expected.parts),
       );
       if (actual.sha256 !== expected.sha256) {
         throw new Error(`Git backup table hash mismatch: ${table}`);
