@@ -1,6 +1,9 @@
 import path from "node:path";
 import { normalizeMimeType } from "openclaw/plugin-sdk/media-mime";
-import type { MediaUnderstandingProvider } from "openclaw/plugin-sdk/media-understanding";
+import {
+  describeOpenAiCompatibleVideo,
+  type MediaUnderstandingProvider,
+} from "openclaw/plugin-sdk/media-understanding";
 import {
   postJsonResponse,
   requireTranscriptionText,
@@ -10,6 +13,8 @@ import { asFiniteNumber } from "openclaw/plugin-sdk/string-coerce-runtime";
 import { OPENROUTER_BASE_URL } from "./provider-catalog.js";
 
 const DEFAULT_OPENROUTER_AUDIO_TRANSCRIPTION_MODEL = "openai/whisper-large-v3-turbo";
+const DEFAULT_OPENROUTER_VIDEO_MODEL = "google/gemini-3.8-flash";
+const DEFAULT_OPENROUTER_VIDEO_PROMPT = "Describe the video.";
 const SUPPORTED_AUDIO_FORMATS = new Set(["wav", "mp3", "flac", "m4a", "ogg", "webm", "aac"]);
 
 const AUDIO_FORMAT_BY_MIME = new Map([
@@ -30,13 +35,15 @@ const AUDIO_FORMAT_BY_MIME = new Map([
 
 export const openrouterMediaUnderstandingProvider: MediaUnderstandingProvider = {
   id: "openrouter",
-  capabilities: ["image", "audio"],
+  capabilities: ["image", "audio", "video"],
   defaultModels: {
     image: "auto",
     audio: DEFAULT_OPENROUTER_AUDIO_TRANSCRIPTION_MODEL,
+    video: DEFAULT_OPENROUTER_VIDEO_MODEL,
   },
   autoPriority: {
     audio: 35,
+    video: 30,
   },
   describeImage: undefined,
   describeImages: undefined,
@@ -120,4 +127,14 @@ export const openrouterMediaUnderstandingProvider: MediaUnderstandingProvider = 
       model,
     };
   },
+  // OpenRouter app attribution headers come from the shared provider request policy.
+  describeVideo: async (params) =>
+    describeOpenAiCompatibleVideo({
+      ...params,
+      defaultBaseUrl: OPENROUTER_BASE_URL,
+      defaultModel: DEFAULT_OPENROUTER_VIDEO_MODEL,
+      defaultPrompt: DEFAULT_OPENROUTER_VIDEO_PROMPT,
+      provider: "openrouter",
+      providerLabel: "OpenRouter",
+    }),
 };
