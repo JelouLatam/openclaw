@@ -1,4 +1,6 @@
-export const MAX_BUFFERED_BYTES = 50 * 1024 * 1024; // per-connection send buffer limit (2x max payload)
+import { MAX_PAYLOAD_BYTES } from "./payload-limits.js";
+
+export const MAX_BUFFERED_BYTES = MAX_PAYLOAD_BYTES * 2; // per-connection send buffer limit (2x max payload)
 export { MAX_PREAUTH_PAYLOAD_BYTES } from "../../packages/gateway-protocol/src/payload-limits.js";
 export const WEBSOCKET_OPEN_READY_STATE = 1;
 export const WEBSOCKET_CLOSE_GRACE_MS = 1_000;
