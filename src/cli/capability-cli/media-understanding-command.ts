@@ -12,6 +12,7 @@ type MediaUnderstandingOptions = {
   model?: string;
   language?: string;
   prompt?: string;
+  timeoutMs?: string;
   json: boolean;
 };
 
@@ -25,12 +26,18 @@ export function registerMediaUnderstandingCommand(parent: Command, kind: "audio"
   if (audio) {
     command.option("--language <code>", "Language hint").option("--prompt <text>", "Prompt hint");
   }
+  command.option("--model <provider/model>", "Model override");
+  if (!audio) {
+    command
+      .option("--prompt <text>", "Prompt hint")
+      .option("--timeout-ms <ms>", "Provider request timeout in milliseconds");
+  }
   command
-    .option("--model <provider/model>", "Model override")
     .option("--json", "Output JSON", false)
     .action((opts: MediaUnderstandingOptions, actionCommand: Command) =>
       runCapabilityCommand(opts.json, formatEnvelopeForText, async () => {
         const {
+          parseOptionalTimeoutMs,
           requireProviderModelOverride,
           resolveLocalCapabilityAgent,
           resolveCapabilityAgentOption,
@@ -48,7 +55,7 @@ export function registerMediaUnderstandingCommand(parent: Command, kind: "audio"
         });
         const modelOverride = requireProviderModelOverride(opts.model);
         const filePath = resolveFilesystemPath(file);
-        // Video registers no --language/--prompt, so these stay undefined there.
+        // Audio registers no --timeout-ms and video no --language, so those stay undefined.
         const input = {
           filePath,
           cfg,
@@ -56,6 +63,7 @@ export function registerMediaUnderstandingCommand(parent: Command, kind: "audio"
           agentDir,
           language: opts.language,
           prompt: opts.prompt,
+          timeoutMs: parseOptionalTimeoutMs(opts.timeoutMs),
         };
         const signal = getAsyncWorkSignal();
         const execution = signal

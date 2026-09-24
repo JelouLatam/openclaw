@@ -369,7 +369,11 @@ export async function describeVideoFile(
   params: DescribeVideoFileParams,
   execution?: MediaExecutionContext,
 ): Promise<RunMediaUnderstandingFileResult> {
-  return await runFile({ ...params, capability: "video" }, {}, execution);
+  return await runFile(
+    { ...params, capability: "video" },
+    { prompt: params.prompt?.trim() || undefined },
+    execution,
+  );
 }
 
 /** Prepares the largest input that any configured transcription fallback can accept. */

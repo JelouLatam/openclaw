@@ -305,6 +305,33 @@ describe("media-understanding runtime", () => {
     });
   });
 
+  it("passes per-request video prompts and timeouts into media understanding config", async () => {
+    mocks.runCapability.mockResolvedValue({
+      outputs: [],
+      decision: { capability: "video", outcome: "skipped", attachments: [] },
+    });
+    mocks.normalizeMediaAttachments.mockReturnValue([
+      { index: 0, path: "/tmp/sample.mp4", mime: "video/mp4" },
+    ]);
+
+    await describeVideoFile({
+      filePath: "/tmp/sample.mp4",
+      mime: "video/mp4",
+      cfg: { tools: { media: { video: { prompt: "default video prompt" } } } } as OpenClawConfig,
+      prompt: " What happens between 02:30 and 03:40? ",
+      timeoutMs: 240_000,
+    });
+
+    expect(requireRunCapabilityRequest()).toMatchObject({
+      capability: "video",
+      request: { prompt: "What happens between 02:30 and 03:40?" },
+      config: {
+        prompt: "What happens between 02:30 and 03:40?",
+        timeoutSeconds: 240,
+      },
+    });
+  });
+
   it.each([
     {
       name: "HEIF sequence",

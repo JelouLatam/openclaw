@@ -1011,6 +1011,25 @@ describe("capability cli", () => {
     expect(mocks.runtime.writeJson).not.toHaveBeenCalled();
   });
 
+  it("passes video describe prompts through media understanding", async () => {
+    await runCapability(
+      "video",
+      "describe",
+      "--file",
+      "clip.mp4",
+      "--prompt",
+      "What happens between 02:30 and 03:40?",
+      "--timeout-ms",
+      "240000",
+      "--json",
+    );
+
+    const describeCall = mocks.describeVideoFile.mock.calls[0]?.[0];
+    expect(path.basename(String(describeCall?.filePath ?? ""))).toBe("clip.mp4");
+    expect(describeCall?.prompt).toBe("What happens between 02:30 and 03:40?");
+    expect(describeCall?.timeoutMs).toBe(240000);
+  });
+
   it("prints anonymous video descriptions with their input path", async () => {
     await runCapability("video", "describe", "--file", "clip.mp4");
     const output = mocks.runtime.log.mock.calls.at(-1)?.[0];
