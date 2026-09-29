@@ -35,6 +35,7 @@ import {
   prepareModelCatalogPublication,
   retainPreparedModelCatalogPublication,
 } from "./prepared-model-runtime.catalog-publication.js";
+import { resolveProviderCatalogRefreshExpiry } from "./prepared-model-runtime.catalog-refresh.js";
 import {
   createCatalogInventoryPublisher,
   listChangedPreparedCatalogProviders,
@@ -67,8 +68,6 @@ import type {
 
 export const MAX_CONCURRENT_FULL_MODEL_CATALOG_BUILDS = 1;
 const limitFullModelCatalogBuild = pLimit(MAX_CONCURRENT_FULL_MODEL_CATALOG_BUILDS);
-// The shared catalog worker cannot keep up with short provider TTLs across many agents.
-export const MIN_PROVIDER_CATALOG_REFRESH_INTERVAL_MS = 15 * 60_000;
 
 // Persistent callbacks must not retain the build guard's batch and retired sibling owners.
 export function createPersistentModelCatalogAccess(
@@ -295,11 +294,7 @@ export function createPersistentModelCatalogAccess(
               normalizeProvider,
             );
           providerSources.set(provider, source);
-          const providerExpiresAt = providerExpiries.get(provider);
-          const expiresAt =
-            providerExpiresAt === undefined
-              ? undefined
-              : Math.max(providerExpiresAt, Date.now() + MIN_PROVIDER_CATALOG_REFRESH_INTERVAL_MS);
+          const expiresAt = resolveProviderCatalogRefreshExpiry(providerExpiries.get(provider));
           const failed = workerCatalog.providerOutcomes?.some(
             (outcome) =>
               normalizeProvider(outcome.provider) === provider && outcome.status !== "ready",
