@@ -38,33 +38,36 @@ export function filterControlUiSessionResponse<T>(
       return result;
     }
     const sessions = result.sessions.filter((row) => !isRecord(row) || !hidden(row.key, prefixes));
-    // A revision names the Gateway's rows; never let a locally reduced page anchor a delta.
-    const { rowsRevision: _rowsRevision, ...rest } = result;
-    return {
-      ...(sessions.length === result.sessions.length ? result : rest),
-      sessions,
-      count: sessions.length,
-    } as T;
+    const filtered = Object.assign({ ...result }, { sessions, count: sessions.length });
+    if (sessions.length !== result.sessions.length) {
+      // A revision names the Gateway's rows; never let a locally reduced page anchor a delta.
+      delete filtered.rowsRevision;
+    }
+    return filtered;
   }
   if (method === "sessions.search") {
     if (!Array.isArray(result.sessions) && !Array.isArray(result.results)) {
       return result;
     }
-    return {
-      ...result,
-      ...(Array.isArray(result.sessions)
-        ? {
-            sessions: result.sessions.filter((row) => !isRecord(row) || !hidden(row.key, prefixes)),
-          }
-        : {}),
-      ...(Array.isArray(result.results)
-        ? {
-            results: result.results.filter(
-              (hit) => !isRecord(hit) || !hidden(hit.sessionKey, prefixes),
-            ),
-          }
-        : {}),
-    } as T;
+    return Object.assign(
+      { ...result },
+      {
+        ...(Array.isArray(result.sessions)
+          ? {
+              sessions: result.sessions.filter(
+                (row) => !isRecord(row) || !hidden(row.key, prefixes),
+              ),
+            }
+          : {}),
+        ...(Array.isArray(result.results)
+          ? {
+              results: result.results.filter(
+                (hit) => !isRecord(hit) || !hidden(hit.sessionKey, prefixes),
+              ),
+            }
+          : {}),
+      },
+    );
   }
   return result;
 }
