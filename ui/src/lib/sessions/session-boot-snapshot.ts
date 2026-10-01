@@ -13,6 +13,7 @@ import {
   subscribeSidebarBootRetirement,
 } from "../../pages/chat/session-snapshot-prewarm.ts";
 import { listen } from "../reactive/listener.ts";
+import { readHiddenSessionKeyPrefixes } from "./control-ui-display-filter.ts";
 import type { SessionGateway, SessionState } from "./session-types.ts";
 
 export function createSessionBootSnapshot(
@@ -21,7 +22,11 @@ export function createSessionBootSnapshot(
   { bootRecord }: { bootRecord?: BootRecord | null },
   host: { readState: () => SessionState; publish: (state: SessionState) => void },
 ) {
-  const stopAdmission = bootRecord ? admitSidebarBootScope(gateway, bootRecord) : undefined;
+  // A warm roster loads before the Gateway tells us whether this operator is an admin.
+  // Skip it when a role-dependent display rule is active, then use the live scoped list.
+  const deferRoster = readHiddenSessionKeyPrefixes().length > 0;
+  const stopAdmission =
+    bootRecord && !deferRoster ? admitSidebarBootScope(gateway, bootRecord) : undefined;
   const scope = bootRecord?.recoveryScope
     ? {
         gatewayScope: bootRecord.scope,
@@ -89,7 +94,7 @@ export function createSessionBootSnapshot(
     : undefined;
   // Hello releases routing even if the shared IndexedDB read never finishes.
   const settled = new Promise<void>((resolve) => {
-    if (!bootRecord || gateway.snapshot.phase === "connected") {
+    if (!bootRecord || deferRoster || gateway.snapshot.phase === "connected") {
       resolve();
       return;
     }

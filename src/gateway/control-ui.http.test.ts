@@ -642,6 +642,21 @@ it("exposes only the environment identity on public HTML while bootstrap stays a
   expect(bootstrapResponse.res.statusCode).toBe(401);
 });
 
+it("publishes non-admin session presentation prefixes in the document", async () => {
+  const tmp = await createControlUiRoot("<html><head></head><body>Hello</body></html>\n");
+  const config: OpenClawConfig = {
+    gateway: {
+      controlUi: {
+        hiddenSessionKeyPrefixesForNonAdmins: ["agent:atlas:whatsapp:atlas:direct:"],
+      },
+    },
+  };
+  const documentResponse = await runControlUiRequest(tmp, "/", { config });
+  expect(documentResponse.text).toContain(
+    'data-openclaw-hidden-session-prefixes-for-non-admins="[&quot;agent:atlas:whatsapp:atlas:direct:&quot;]"',
+  );
+});
+
 it("anchors absolute and Vite-relative assets from a base-mounted focus route", async () => {
   const basePath = "/openclaw";
   const assets = [

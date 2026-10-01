@@ -245,6 +245,8 @@ export const RUNTIME_FIELD_HELP: Record<string, string> = {
     "Named environment color ramp: teal, amber, purple, coral, pink, blue, green, red, or gray.",
   "gateway.controlUi.communityInvite":
     "Show a dismissible Community card in the web app sidebar (default on), with Discord, Reddit, and X links. Set false to hide it for every browser using this UI deployment. Changes apply after browser refresh or reconnect. Existing browser-local dismissals remain honored.",
+  "gateway.controlUi.hiddenSessionKeyPrefixesForNonAdmins":
+    "Session key prefixes omitted from web app list and search results when the connected operator lacks operator.admin. This is a browser presentation rule, not session authorization: direct links, Gateway APIs, agents, and channel delivery remain available under their normal permissions. Reload the web app after changing it.",
   "gateway.controlUi.newSessionModelDefaults":
     'Choose "configured" to start fresh web app drafts with the selected agent’s configured model, runtime and reasoning defaults instead of remembered selections. Default: "last-used". Explicit draft and conversation choices remain editable; Fast Mode and placement preferences are unchanged. Applies after browser refresh or reconnect.',
   "gateway.controlUi.github.host":

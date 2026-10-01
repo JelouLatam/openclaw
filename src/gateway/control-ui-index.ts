@@ -10,6 +10,7 @@ import {
   CONTROL_UI_BOOTSTRAP_CONFIG_ATTRIBUTE,
   CONTROL_UI_BUILD_ID_ATTRIBUTE,
   CONTROL_UI_ENVIRONMENT_ATTRIBUTE,
+  CONTROL_UI_HIDDEN_SESSION_PREFIXES_ATTRIBUTE,
   CONTROL_UI_ROOT_PUBLIC_ASSETS,
   CONTROL_UI_TERMINAL_ENABLED_ATTRIBUTE,
   controlUiPublicAssetVersion,
@@ -108,6 +109,11 @@ export async function serveControlUiIndexHtml(
   const environmentAttributes = environment
     ? ` ${CONTROL_UI_ENVIRONMENT_ATTRIBUTE}="${escapeHtml(JSON.stringify(environment))}"`
     : "";
+  const hiddenSessionKeyPrefixesForNonAdmins =
+    config?.gateway?.controlUi?.hiddenSessionKeyPrefixesForNonAdmins;
+  const hiddenSessionPrefixesAttribute = hiddenSessionKeyPrefixesForNonAdmins?.length
+    ? ` ${CONTROL_UI_HIDDEN_SESSION_PREFIXES_ATTRIBUTE}="${escapeHtml(JSON.stringify(hiddenSessionKeyPrefixesForNonAdmins))}"`
+    : "";
   // Let the app initialize fail-closed without guessing whether this document
   // was served with the terminal's WASM CSP allowance.
   // The lifecycle owns bundled identity. Strip the build stamp for custom roots,
@@ -121,7 +127,7 @@ export async function serveControlUiIndexHtml(
       .replace(
         /<html\b/i,
         () =>
-          `<html${basePathAttribute}${ingress ? ' data-openclaw-remote-ingress="true"' : ""}${proxySessionEntry ? ' data-openclaw-proxy-session-entry="true"' : ""} ${CONTROL_UI_TERMINAL_ENABLED_ATTRIBUTE}="${allowWasm === true}"${environmentAttributes}${buildAttribute}${bootstrapAttribute}${idAttribute}`,
+          `<html${basePathAttribute}${ingress ? ' data-openclaw-remote-ingress="true"' : ""}${proxySessionEntry ? ' data-openclaw-proxy-session-entry="true"' : ""} ${CONTROL_UI_TERMINAL_ENABLED_ATTRIBUTE}="${allowWasm === true}"${environmentAttributes}${hiddenSessionPrefixesAttribute}${buildAttribute}${bootstrapAttribute}${idAttribute}`,
       ),
   );
   const document = sessionEntryPath

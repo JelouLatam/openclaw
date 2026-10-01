@@ -35,6 +35,7 @@ import {
   type SessionListFilterParams,
   type SessionListFilteredEntries,
 } from "./session-list-filters.js";
+import { hideSessionKeys } from "./session-list-hidden-keys.js";
 import {
   mergeSessionEntryPages,
   sortAndLimitSessionEntries,
@@ -530,6 +531,7 @@ export async function listProjectedSessions(params: {
   context?: GatewayRequestContext;
   client?: GatewayClient | null;
   acceptsSerializedJson?: boolean;
+  hiddenSessionKeyPrefixes?: readonly string[];
   diagnostics?: SessionListDiagnostics;
   onResult?: (result: SessionsListResult) => void;
 }): Promise<SessionsListResult> {
@@ -577,16 +579,16 @@ export async function listProjectedSessions(params: {
             metadataPrepared: true,
           });
         diagnostics?.mark("filterSetup");
+        const visible = hideSessionKeys(
+          { ...filters, defaultLimit: 100, partitions: prepared.partitions },
+          presentation,
+          params.hiddenSessionKeyPrefixes,
+        );
         const select = (retained?: Map<object, SessionListFilteredEntries>) =>
           withAgentRosterFactsBatch(prepared.cfg, () =>
-            selectSessionEntries({
-              ...filters,
-              defaultLimit: 100,
-              partitions: prepared.partitions,
-              retained,
-            }),
+            selectSessionEntries({ ...visible.filters, retained }),
           );
-        const selection = exactKey === undefined ? presentation.select(opts, select) : select();
+        const selection = exactKey === undefined ? visible.view.select(opts, select) : select();
         return {
           now,
           presentation,

@@ -2,6 +2,7 @@ import { setImmediate as yieldToEventLoop } from "node:timers/promises";
 import { normalizeOptionalString } from "@openclaw/normalization-core/string-coerce";
 import {
   GATEWAY_CLIENT_CAPS,
+  GATEWAY_CLIENT_IDS,
   hasGatewayClientCap,
 } from "../../../packages/gateway-protocol/src/client-info.js";
 import {
@@ -61,8 +62,18 @@ import { sessionByKeyReadHandlers } from "./sessions-read-by-key.js";
 import { searchProjectedSessionTranscripts } from "./sessions-search-projected.js";
 import { searchRecallSessionTranscripts } from "./sessions-search-recall.js";
 import { resolveSessionSearchScope } from "./sessions-search-scope.js";
-import type { GatewayRequestHandlers } from "./types.js";
+import type { GatewayClient, GatewayRequestContext, GatewayRequestHandlers } from "./types.js";
 import { assertValidParams, defineValidatedGatewayHandler } from "./validation.js";
+
+function hiddenSessionKeyPrefixesForControlUi(
+  context: GatewayRequestContext,
+  client: GatewayClient | null | undefined,
+): readonly string[] {
+  return client?.connect?.client?.id === GATEWAY_CLIENT_IDS.CONTROL_UI &&
+    !isGatewayAdmin(client ?? null)
+    ? (context.getRuntimeConfig().gateway?.controlUi?.hiddenSessionKeyPrefixesForNonAdmins ?? [])
+    : [];
+}
 
 export const sessionReadHandlers: GatewayRequestHandlers = {
   "sessions.search": async ({ params, respond, context, client, sessionMutationAuthorization }) => {
@@ -94,6 +105,7 @@ export const sessionReadHandlers: GatewayRequestHandlers = {
           scope: params.scope,
           context,
           client: client ?? null,
+          hiddenSessionKeyPrefixes: hiddenSessionKeyPrefixesForControlUi(context, client),
           onResult: (result) => {
             sessionMutationAuthorization?.assertCurrent();
             respond(true, result);
@@ -137,7 +149,9 @@ export const sessionReadHandlers: GatewayRequestHandlers = {
         await membershipProjection.prepareSelection();
         await membershipProjection.prepareMembership();
       }
-      const restrictVisibility = restrictIncognito || restrictRoleVisibility;
+      const hiddenSessionKeyPrefixes = hiddenSessionKeyPrefixesForControlUi(context, client);
+      const restrictVisibility =
+        restrictIncognito || restrictRoleVisibility || hiddenSessionKeyPrefixes.length > 0;
       if (requestedAgentId && !params.sessionKeys && configured) {
         respond(
           false,
@@ -218,6 +232,9 @@ export const sessionReadHandlers: GatewayRequestHandlers = {
           entry: SessionEntry | undefined,
           target: SessionStoreTarget,
         ) => {
+          if (hiddenSessionKeyPrefixes.some((prefix) => sessionKey.startsWith(prefix))) {
+            return false;
+          }
           if (
             isIncognitoSessionKey(sessionKey) &&
             authorizeIncognitoSessionTarget({
@@ -380,6 +397,7 @@ export const sessionReadHandlers: GatewayRequestHandlers = {
             opts: params,
             context,
             client,
+            hiddenSessionKeyPrefixes: hiddenSessionKeyPrefixesForControlUi(context, client),
             acceptsSerializedJson: args.acceptsSerializedJson,
             diagnostics,
             onResult: (result) => {

@@ -21,6 +21,10 @@ import { NativeGatewayAuthUnavailableError } from "../app/native-gateway-auth.ts
 import { isRemoteControlUiIngress } from "../app/remote-ingress.ts";
 import { formatConnectionErrorSummary } from "../lib/connection-error.ts";
 import { clearDeviceAuthToken, storeDeviceAuthToken } from "../lib/nodes/index.ts";
+import {
+  filterControlUiSessionResponse,
+  readHiddenSessionKeyPrefixes,
+} from "../lib/sessions/control-ui-display-filter.ts";
 import { listSessionPlacementRecoveryStorageKeys } from "../lib/sessions/session-placement-recovery-storage-key.ts";
 import { generateUUID } from "../lib/uuid.ts";
 import { createBrowserGatewaySocket, probeGatewayReachability } from "./gateway-browser-socket.ts";
@@ -67,6 +71,8 @@ const STALE_OPENING_MS = 8_000;
 
 export class GatewayBrowserClient {
   private readonly client: GatewayProtocolClient<ConnectPlan>;
+  private readonly hiddenSessionKeyPrefixes = readHiddenSessionKeyPrefixes();
+  private canAdmin = false;
   private pendingOwner: ReturnType<typeof Promise.withResolvers<void>> | undefined;
   private connectDispatch = Promise.withResolvers<boolean>();
   private readonly initialConnectDispatch = this.connectDispatch.promise.then(() => undefined);
@@ -165,6 +171,7 @@ export class GatewayBrowserClient {
           this.pendingDeviceTokenRetry,
         ),
       onClose: (context, decision) => {
+        this.canAdmin = false;
         this.retireConnectDispatch();
         this.catalogRetryAbort.abort();
         this.connectionHello = null;
@@ -436,6 +443,7 @@ export class GatewayBrowserClient {
   }
 
   private handleConnectHello(hello: GatewayHelloOk, plan: ConnectPlan) {
+    this.canAdmin = hello.auth?.scopes?.includes("operator.admin") === true;
     this.connectionHello = hello;
     // Publish this connection's identity before listeners can capture recovery intent.
     // A legacy hello must not retain its predecessor while its digest is pending.
@@ -709,7 +717,16 @@ export class GatewayBrowserClient {
             requestOptions,
           )
         : this.chatEvents.request<T>(this.client, method, params, requestOptions);
-    return trackForegroundActivity(request);
+    return trackForegroundActivity(
+      request.then((result) =>
+        filterControlUiSessionResponse(
+          method,
+          result,
+          this.hiddenSessionKeyPrefixes,
+          this.canAdmin,
+        ),
+      ),
+    );
   }
 
   async requestScopeUpgrade(options: { onPending?: (requestId: string) => void } = {}) {

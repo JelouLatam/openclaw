@@ -365,6 +365,22 @@ describe("session capability warm roster", () => {
     },
   );
 
+  it("defers a role-dependent roster until the live connection establishes admin scope", async () => {
+    vi.stubGlobal(
+      "document",
+      Object.assign(new EventTarget(), {
+        documentElement: { getAttribute: () => '["agent:main:whatsapp:direct:"]' },
+        visibilityState: "visible",
+      }),
+    );
+    const h = harness();
+    await h.sessions.whenCachedRosterSettled();
+    expect(h.read).not.toHaveBeenCalled();
+    expect(h.sessions.state.result).toBeNull();
+    expect(h.sessions.state.resultCached).not.toBe(true);
+    expect(h.sessions.cachedRoutingDefaults).toEqual({ mainKey: "main", scope: "per-sender" });
+  });
+
   it("does not read or publish a cached roster without an accepted boot record", async () => {
     const h = harness({ withBootRecord: false });
     expect(h.sessions.cachedRoutingDefaults).toBeUndefined();

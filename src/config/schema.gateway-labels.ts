@@ -30,6 +30,7 @@ export const GATEWAY_FIELD_LABELS: Record<string, string> = {
   "gateway.controlUi.environment.label": "Web App Environment Label",
   "gateway.controlUi.environment.color": "Web App Environment Color",
   "gateway.controlUi.communityInvite": "Web App Community Invitation",
+  "gateway.controlUi.hiddenSessionKeyPrefixesForNonAdmins": "Hide Session Rows from Non-Admins",
   "gateway.controlUi.newSessionModelDefaults": "New Session Model Defaults",
   "gateway.controlUi.github.host": "Web App GitHub Service Host",
   "gateway.controlUi.github.token": "Web App GitHub Service Credential",
