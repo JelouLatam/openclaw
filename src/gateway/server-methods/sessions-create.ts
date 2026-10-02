@@ -85,6 +85,7 @@ import {
   rollBackUnstartedSpawnChild,
   validateSessionCreateSpawnRequest,
 } from "./session-create-spawn.js";
+import { applySessionCreateWorktreeDefault } from "./session-create-worktree-default.js";
 import { createSessionModelCatalogWait } from "./session-model-catalog-wait.js";
 import { readGatewayRequestMutationAuthority } from "./session-mutation-guards.js";
 import { sessionLog } from "./sessions-shared.js";
@@ -240,6 +241,13 @@ export const sessionCreateHandlers: GatewayRequestHandlers = {
       respond(false, undefined, explicitlyRequestedAgent.error);
       return;
     }
+    await applySessionCreateWorktreeDefault({
+      cfg,
+      request: p,
+      key: explicitlyRequestedKey,
+      agentId: explicitlyRequestedAgent.agentId,
+      via: sessionCreation.via,
+    });
     const catalogTarget = catalogId
       ? resolveRegisteredCatalogCreateTarget(catalogId, explicitlyRequestedAgent.agentId, cfg)
       : undefined;

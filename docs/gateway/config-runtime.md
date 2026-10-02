@@ -7,7 +7,7 @@ read_when:
 title: "Configuration — runtime basics"
 ---
 
-Top-level runtime keys: `worktreeRoot`, `worktreeAcceleration`, `worktreeMaxCount`, `repositoryBranchPrefix`, `models.*`, `discovery.*`, `update.*`, `acp.*`, and `wizard.*`.
+Top-level runtime keys: `worktreeRoot`, `worktreeAcceleration`, `worktreeMaxCount`, `worktreeNewSessions`, `repositoryBranchPrefix`, `models.*`, `discovery.*`, `update.*`, `acp.*`, and `wizard.*`.
 
 For the full key index and the other top-level config domains, see [Configuration reference](/gateway/configuration-reference).
 
@@ -56,6 +56,18 @@ Optional positive integer limiting live [managed worktrees](/concepts/managed-wo
 The cap is enforced: cleanup purges merged or squashed branches first, then idle worktrees by last-used age, including manual checkouts and unsaved data. Eviction requires a completed, locally recoverable snapshot; snapshot failure preserves the checkout and reports the failure. Lowering the cap can therefore remove existing checkouts. Live runs remain protected; if no other checkout can be evicted, creation fails with the cap and live owners in the error. Resolve reported snapshot failures, raise `worktreeMaxCount`, or let active runs finish before retrying.
 
 Background maintenance and creation use the same eviction owner. Concurrent creates cannot each claim the final slot. Disk-space admission remains a separate guard even when the configured count leaves room.
+
+## `worktreeNewSessions`
+
+Optional global boolean, default `false`. When `true`, a session a person creates for an agent whose workspace is a Git checkout starts in a [managed worktree](/concepts/managed-worktrees#session-worktrees) of that workspace, as if `sessions.create` had received `worktree: true`. Use it when several people share one agent workspace and nobody should work on the shared checkout.
+
+```json5
+{
+  worktreeNewSessions: true,
+}
+```
+
+It applies only to new sessions created by an operator connection. Requests that choose another workspace source (`cwd`, a project, a repository, `execNode`, a device folder, an empty workspace, a catalog, a fork or an incognito session) or set `worktree` explicitly keep their choice. Existing sessions, the agent's main session and sessions started by `sessions_spawn` are unchanged. Agents whose workspace is not a Git checkout are unaffected.
 
 ## Models
 

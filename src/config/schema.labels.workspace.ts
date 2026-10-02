@@ -2,6 +2,7 @@ export const WORKSPACE_FIELD_LABELS: Record<string, string> = {
   worktreeRoot: "Worktree Root",
   worktreeAcceleration: "Worktree Acceleration",
   worktreeMaxCount: "Maximum Managed Worktrees",
+  worktreeNewSessions: "Worktree for New Sessions",
   "agents.defaults.workspace": "Workspace",
   "agents.defaults.workspaceFileMode": "New Memory File Mode",
   "agents.entries.*.workspaceFileMode": "New Memory File Mode",

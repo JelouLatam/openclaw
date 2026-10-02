@@ -15,6 +15,8 @@ export const CORE_FIELD_HELP: Record<string, string> = {
     "Use filesystem acceleration for new managed worktrees when supported (default: true). Set false to use normal Git checkout and file copying. Applies only to new worktrees.",
   worktreeMaxCount:
     "Maximum live managed worktrees across all agents and repositories (default: 4096). Evicts merged or squashed branches first, then oldest idle worktrees, including unsaved data. Live runs are protected; raise this value if they occupy the cap. Disk-space admission still applies.",
+  worktreeNewSessions:
+    "Start a session a person creates for an agent whose workspace is a Git checkout in a managed worktree of that workspace, so it never works on the shared checkout (default: false). Requests that name a folder, project, repository, remote node, device folder, empty workspace, catalog, fork or incognito keep their own source; existing, main and spawned sessions are unchanged.",
   ...META_FIELD_HELP,
   env: "Environment import and override settings used to supply runtime variables to the gateway process. Use this section to control shell-env loading and explicit variable injection behavior.",
   "env.shellEnv":

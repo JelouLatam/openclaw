@@ -276,6 +276,7 @@ const DEFAULT_RELOAD_POLICIES: ReloadPolicy[] = [
       "worktreeRoot",
       "worktreeMaxCount",
       "worktreeAcceleration",
+      "worktreeNewSessions",
       "security.audit.suppressions",
       "security.installPolicy",
       "diagnostics.cacheTrace.enabled",
