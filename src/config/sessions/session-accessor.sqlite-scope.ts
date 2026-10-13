@@ -167,7 +167,9 @@ export async function runExclusiveSqliteSessionWrite<T>(
 ): Promise<T> {
   const databaseOptions = toDatabaseOptions(scope);
   assertAgentSessionWriteAdmission(databaseOptions, scope.agentId);
-  const timing: AgentDatabaseWriteTiming = { operationLabel: operation };
+  const timing: AgentDatabaseWriteTiming = {
+    operationLabel: diagnostics?.phase ? `${operation}.${diagnostics.phase}` : operation,
+  };
   const storePath = resolveOpenClawAgentSqlitePath(databaseOptions);
   const startedAt = performance.now();
   const timingFields = (completedAt: number) => ({
@@ -175,6 +177,7 @@ export async function runExclusiveSqliteSessionWrite<T>(
     threadId,
     isMainThread,
     operation,
+    ...(diagnostics?.phase ? { phase: diagnostics.phase } : {}),
     ...(!timing.reentrant && timing.holderAtEnqueue
       ? { holderAtEnqueue: timing.holderAtEnqueue }
       : {}),
@@ -186,6 +189,20 @@ export async function runExclusiveSqliteSessionWrite<T>(
       ? { artifactPreparation: artifactPreparationLogFields(diagnostics.artifactPreparation) }
       : {}),
     elapsedMs: Math.round(completedAt - startedAt),
+    ...(timing.queuedMs !== undefined
+      ? {
+          queuedMs: Math.round(timing.queuedMs),
+          queueDepthAtEnqueue: timing.queueDepthAtEnqueue,
+          queueOccupiedMs: Math.round(timing.queueOccupiedMs ?? 0),
+          queueUnattributedMs: Math.round(
+            Math.max(0, timing.queuedMs - (timing.queueOccupiedMs ?? 0)),
+          ),
+          queueBlockers: timing.queueBlockers?.map((blocker) => ({
+            ...blocker,
+            ms: Math.round(blocker.ms),
+          })),
+        }
+      : {}),
     ...(timing.startedAt !== undefined && timing.finishedAt !== undefined
       ? {
           queueWaitMs: Math.round(timing.startedAt - startedAt),

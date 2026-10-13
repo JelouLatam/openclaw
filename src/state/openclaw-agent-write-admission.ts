@@ -32,11 +32,17 @@ import { shortenHomePath } from "../utils.js";
 import type { OpenClawAgentDatabaseOptions } from "./openclaw-agent-db-contract.js";
 import { resolveOpenClawAgentSqlitePath } from "./openclaw-agent-db.paths.js";
 import {
+  beginExclusiveStoreWrite,
+  captureQueueAttribution,
+  recordQueueAdmission,
+  type QueuedWriteTiming,
+} from "./openclaw-agent-write-admission-history.js";
+import {
   agentDatabaseWriteAdmissionState as admission,
   type AgentDatabaseWriteTiming,
 } from "./openclaw-agent-write-admission-state.js";
 
-type ReservationTiming = AgentDatabaseWriteTiming & {
+type ReservationTiming = QueuedWriteTiming & {
   blockingOperation?: string;
   blockingCaller?: string;
   blockingWorker?: SqliteWorkerReservationObservation;
@@ -321,6 +327,11 @@ async function runAgentDatabasePathWriteAdmission<T>(
             const queue = admission.queues.get(storePath)!;
             const previousHolder = queue.holder;
             queue.holder = observed;
+            recordQueueAdmission(observed);
+            // Keyed writers share the store with board reads; only exclusive writers block it.
+            const finishExclusiveWrite = concurrentBoardReads
+              ? undefined
+              : beginExclusiveStoreWrite(storePath, observed, worker);
             try {
               if (worker && !retained) {
                 if (identity.key.startsWith("file:")) {
@@ -368,6 +379,7 @@ async function runAgentDatabasePathWriteAdmission<T>(
               return await run(currentIdentity, assertCurrent);
             } finally {
               queue.holder = previousHolder;
+              finishExclusiveWrite?.();
             }
           },
           timing: observed,
@@ -407,14 +419,20 @@ async function runAgentDatabasePathWriteAdmission<T>(
             : undefined;
         // A multi-store acquisition already owns invocation order for every captured path.
         const capturedIdentity = preparedIdentity ?? reentrantIdentity;
-        return capturedIdentity
-          ? reserve(retained?.identity ?? capturedIdentity, observed)
-          : acquireAgentDatabaseWriter(
-              retained?.identity,
-              () => readDatabasePathIdentity(pathname),
-              (identity) => reserve(identity, observed),
-              signal,
-            );
+        // Discovery and admission turns can wait before the store queue; attribute from here.
+        const releaseQueueAttribution = reentrantIdentity
+          ? () => {}
+          : captureQueueAttribution(retained?.identity.canonicalPath ?? pathname, observed);
+        return (
+          capturedIdentity
+            ? reserve(retained?.identity ?? capturedIdentity, observed)
+            : acquireAgentDatabaseWriter(
+                retained?.identity,
+                () => readDatabasePathIdentity(pathname),
+                (identity) => reserve(identity, observed),
+                signal,
+              )
+        ).finally(releaseQueueAttribution);
       },
       caller,
     );

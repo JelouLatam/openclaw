@@ -958,3 +958,46 @@ it("delivers reservation timing and request trace through the diagnostic log tra
     resetDiagnosticEventsForTest();
   }
 });
+
+it("attributes a queued wait to all earlier exclusive writers, including fast ones", async () => {
+  const { options, entered, release } = makeFixture("attributed");
+  let now = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => now);
+  const timing: NonNullable<Parameters<typeof write>[3]> = { operationLabel: "observer" };
+  const first = write(
+    options,
+    async () => {
+      entered.resolve();
+      await release.promise;
+      now = 100;
+    },
+    false,
+    { operationLabel: "prepare" },
+  );
+  await entered.promise;
+  now = 20;
+  const fast = write(
+    options,
+    async () => {
+      now = 105;
+    },
+    false,
+    { operationLabel: "commit" },
+  );
+  now = 30;
+  const observed = write(options, async () => "done", false, timing);
+  try {
+    expect(timing.queueDepthAtEnqueue).toBe(2);
+    release.resolve();
+    expect(await observed).toBe("done");
+    expect(timing.queuedMs).toBe(75);
+    expect(timing.queueOccupiedMs).toBe(75);
+    expect(timing.queueBlockers).toEqual([
+      { operation: "prepare", count: 1, ms: 70 },
+      { operation: "commit", count: 1, ms: 5 },
+    ]);
+  } finally {
+    release.resolve();
+    await Promise.allSettled([first, fast, observed]);
+  }
+});

@@ -290,6 +290,11 @@ test("captures fast writer failure without error payloads or identities", async 
           writer: "foreground",
           outcome: "error",
           ...timing(25),
+          queuedMs: 0,
+          queueDepthAtEnqueue: 0,
+          queueOccupiedMs: 0,
+          queueUnattributedMs: 0,
+          queueBlockers: [],
         },
       ]);
       expect(JSON.stringify(events)).not.toContain("synthetic-private");
@@ -390,6 +395,11 @@ test("slow writer failure separates waiting and execution", async () => {
       const record = fieldsFor("session.maintenance.plan");
       expect(record).toMatchObject({
         ...timing(1_900, 1_500, 400),
+        queuedMs: 1_500,
+        queueDepthAtEnqueue: 1,
+        queueOccupiedMs: 1_500,
+        queueUnattributedMs: 0,
+        queueBlockers: [{ operation: "session.history.archive-prune", count: 1, ms: 1_500 }],
         operation: "session.maintenance.plan",
         holderAtEnqueue: {
           operation: "session.history.archive-prune",

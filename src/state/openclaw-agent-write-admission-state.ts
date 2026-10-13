@@ -13,6 +13,11 @@ export type AgentDatabaseWriteTiming = StoreWriterTiming & {
   worker?: SqliteWorkerReservationObservation;
   /** The active operation observed when this request entered the queue, not every intervening writer. */
   holderAtEnqueue?: { operation: string; threadId?: number; heldMs: number };
+  /** Wall time from enqueue to admission, attributed to the exclusive writers that ran meanwhile. */
+  queuedMs?: number;
+  queueDepthAtEnqueue?: number;
+  queueOccupiedMs?: number;
+  queueBlockers?: Array<{ operation: string; count: number; ms: number }>;
 };
 
 // Native and SDK module graphs share the same queue and worker reservation.
