@@ -56,6 +56,7 @@ import {
 } from "../ws-policy-close.js";
 import type { GatewayWsClient } from "../ws-types.js";
 import type { GatewayWsMessageHandlerParams } from "./message-handler-types.js";
+import { createReadRateLimitGuard } from "./read-rate-limit-guard.js";
 import { createGatewayRpcDiagnostics } from "./request-diagnostics.js";
 import { GatewayRequestStartTimeoutError, scheduleGatewayRequestStart } from "./request-start.js";
 
@@ -90,6 +91,7 @@ export function createGatewayAuthenticatedRequestDispatcher(params: {
     logGateway,
   } = params.handler;
   let unauthorizedRoleFailures = 0;
+  const rejectRateLimitedRead = createReadRateLimitGuard(params.handler);
   let deviceCredentialMutationBarrier: Promise<void> | undefined;
 
   const closeInvalidatedClient = (
@@ -154,6 +156,9 @@ export function createGatewayAuthenticatedRequestDispatcher(params: {
       return true;
     };
     if (closeInvalidatedClient(client, req.method, isCommittedGrantCurrent)) {
+      return;
+    }
+    if (rejectRateLimitedRead(req, client, admission, context, sendResponse)) {
       return;
     }
     if (sendResponse === send && client.internal?.openclawIdPrincipal) {

@@ -15,6 +15,7 @@ afterEach(() => resetPluginRuntimeStateForTest());
 describe("Gateway operation policy reload", () => {
   it.each([
     "gateway.auth.rateLimit.maxAttempts",
+    "gateway.readRateLimit.burst",
     "gateway.roles.definitions.operator.scopes",
     "gateway.trustedProxies",
     "gateway.allowRealIpFallback",
