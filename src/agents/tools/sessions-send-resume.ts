@@ -75,6 +75,7 @@ export async function resumeSessionsSendTask(params: {
           },
           assertDispatchCurrent: params.caller.assertCurrent,
           timeoutMs: 10_000,
+          delegatesApprovals: true,
         },
         subagentResume,
       ),

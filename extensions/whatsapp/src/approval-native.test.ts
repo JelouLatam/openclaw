@@ -10,7 +10,7 @@ const fixture = createNativeApprovalTestFixture({
     approvals,
   }),
 });
-const { buildConfig, buildExecRequest, buildPluginRequest, checks } = fixture;
+const { buildConfig, buildExecRequest, buildPluginRequest, checks, nativeShouldHandle } = fixture;
 
 describe("whatsapp approval capability", () => {
   it("subscribes the native runtime to system-agent approval events", checks.systemAgentEvents);
@@ -121,6 +121,27 @@ describe("whatsapp approval capability", () => {
         },
       ],
     });
+  });
+
+  it("asks a delegated session's plugin approval in the WhatsApp DM that spawned it", () => {
+    const cfg = buildConfig({
+      channel: { dmPolicy: "allowlist", allowFrom: ["+15551230000"] },
+      approvals: { plugin: { enabled: true, mode: "session" } },
+    });
+    const request = buildPluginRequest("+15551230000", {
+      agentId: "worker",
+      sessionKey: "agent:worker:dashboard:11111111-1111-4111-8111-111111111111",
+    });
+
+    expect(nativeShouldHandle({ cfg, approvalKind: "plugin", request })).toBe(true);
+    expect(
+      whatsappApprovalCapability.render?.plugin?.buildPendingPayload?.({
+        cfg,
+        request,
+        target: { channel: "whatsapp", to: "+15551230000", source: "session" },
+        nowMs: 0,
+      })?.text,
+    ).toContain("👍 Allow Once");
   });
 
   it(

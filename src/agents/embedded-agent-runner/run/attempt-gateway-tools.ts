@@ -19,6 +19,7 @@ export async function withPreparedEmbeddedGatewayTools<T>(
     | "currentChannelId"
     | "agentAccountId"
     | "currentThreadTs"
+    | "trigger"
     | "sessionId"
     | "disableTools"
     | "sessionPersistence"
@@ -32,6 +33,7 @@ export async function withPreparedEmbeddedGatewayTools<T>(
     cronAuthorityCheck: attempt.cronCreatorAuthorityCapability?.isCurrent,
     agentId: attempt.agentId,
     sessionKey: attempt.sessionKey,
+    trigger: attempt.trigger,
     turnSourceChannel: attempt.messageChannel ?? attempt.messageProvider,
     turnSourceLocal:
       !attempt.messageChannel &&

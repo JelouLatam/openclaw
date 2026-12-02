@@ -70,6 +70,8 @@ type SessionsSendDeliveryParams = {
   expectedSessionId?: string;
   sourceOrigin?: DeliveryContext;
   mode?: "steer" | "followup";
+  /** The target is a session the requester spawned. */
+  delegatesApprovals?: boolean;
 };
 
 type SessionsSendStart =
@@ -198,6 +200,7 @@ export async function startSessionsSendAgentRun(
           }
         : sendParams,
       timeoutMs: 10_000,
+      ...(params.delegatesApprovals && !fallbackSessionKey ? { delegatesApprovals: true } : {}),
     });
     const responseRunId =
       typeof response?.runId === "string" && response.runId ? response.runId : params.runId;

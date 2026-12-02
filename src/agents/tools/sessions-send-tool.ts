@@ -791,6 +791,7 @@ export function createSessionsSendTool(opts?: SessionsSendToolOptions): AnyAgent
             deliveryTimeoutMs: announceTimeoutMs,
             allowActiveRunQueueDelivery: timeoutSeconds === 0,
             expectedSessionId,
+            delegatesApprovals: ownChild,
           };
           const activeDelivery = await trySessionsSendActiveRunDelivery(startParams, ownChild);
           const followup =
