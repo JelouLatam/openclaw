@@ -13,6 +13,7 @@ import {
   readInProcessSubagentResume,
 } from "../../gateway/in-process-subagent-resume.js";
 import { resolveLeastPrivilegeOperatorScopesForMethod } from "../../gateway/method-scopes.js";
+import { APPROVALS_SCOPE } from "../../gateway/operator-scopes.js";
 import type { TrustedSessionCreation } from "../../gateway/server-methods/session-creation-provenance.js";
 import type {
   GatewayAgentRunTaskOwner,
@@ -31,6 +32,7 @@ import {
   withPluginRuntimeGatewayContextResolver,
 } from "../../plugins/runtime/gateway-request-scope.js";
 import {
+  canGatewayToolCallerDelegateApprovals,
   captureGatewayToolCallerAssertion,
   getGatewayToolCallerIdentity,
   withoutGatewayToolCallerIdentity,
@@ -67,6 +69,8 @@ type AgentToolGatewayRequest = Pick<
 > & {
   agentRunTracking?: GatewayAgentRunTaskOwner;
   agentToolCaller?: TrustedAgentToolCaller;
+  /** An `agent` launch into the caller's own child; see canGatewayToolCallerDelegateApprovals. */
+  delegatesApprovals?: boolean;
   /** Target policy checked at the mutation boundary, not after its own committed change. */
   sessionMutationCommitGuard?: () => void;
 };
@@ -248,6 +252,7 @@ async function callAgentToolGatewayRequestBound<T>(
     const {
       agentRunTracking: _agentRunTracking,
       agentToolCaller: _agentToolCaller,
+      delegatesApprovals: _delegatesApprovals,
       sessionMutationCommitGuard: _sessionMutationCommitGuard,
       ...wireRequest
     } = request;
@@ -258,8 +263,15 @@ async function callAgentToolGatewayRequestBound<T>(
       revalidateOnCompletion,
     );
   }
-  const scopes =
+  const leastPrivilegeScopes =
     request.scopes ?? resolveLeastPrivilegeOperatorScopesForMethod(method, request.params);
+  const scopes =
+    request.scopes === undefined &&
+    method === "agent" &&
+    request.delegatesApprovals === true &&
+    canGatewayToolCallerDelegateApprovals()
+      ? [...leastPrivilegeScopes, APPROVALS_SCOPE]
+      : leastPrivilegeScopes;
   const syntheticScopeMode: "minimum" | "exact" =
     request.scopes === undefined ? "minimum" : "exact";
   const timeoutMs =

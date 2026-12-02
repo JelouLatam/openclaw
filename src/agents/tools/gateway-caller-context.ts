@@ -31,6 +31,7 @@ import {
   captureActiveEmbeddedRunPersonalToolParticipants,
   type EmbeddedRunToolAuthorityBinding,
 } from "../embedded-agent-runner/run-state.js";
+import type { EmbeddedRunTrigger } from "../run-trigger.js";
 import {
   attachInternalToolExecutionPreparer,
   getInternalToolExecutionPreparer,
@@ -51,6 +52,8 @@ type GatewayToolCallerIdentity = {
   approvalAuthority?: AgentRunDelegatedAuthority;
   /** Original operator restriction, separate from this tool/turn's execution lifetime. */
   operatorAuthority?: AdmittedRunOperatorAuthority;
+  /** What started the admitted run; absent when the host did not record it. */
+  trigger?: EmbeddedRunTrigger;
   approvalAuthorityCheck?: () => boolean | void;
   /** Exact host-resolved owner of this individual approval request. */
   approvalOwnerPluginId?: string;
@@ -139,6 +142,7 @@ type AdmittedGatewayToolCallerParams = {
   approvalSignals?: readonly AbortSignal[];
   agentId?: string;
   sessionKey?: string;
+  trigger?: EmbeddedRunTrigger;
   turnSourceChannel?: string;
   turnSourceLocal?: true;
   turnSourceTo?: string;
@@ -185,6 +189,7 @@ export function createAdmittedGatewayToolCallerIdentity(
     operationalRunInstance: params.admittedRunContext.operationalRunInstance,
     ...(delegatedAuthority ? { approvalAuthority: delegatedAuthority } : {}),
     ...(operatorAuthority ? { operatorAuthority } : {}),
+    ...(params.trigger ? { trigger: params.trigger } : {}),
     ...(params.receiptAuthority ? { approvalAuthorityCheck: params.receiptAuthority } : {}),
     ...(params.cronAuthorityCheck ? { cronAuthorityCheck: params.cronAuthorityCheck } : {}),
     executionIdentityToken: params.admittedRunContext.executionIdentityToken,
@@ -211,6 +216,15 @@ export function createAdmittedGatewayToolCallerIdentity(
 
 export function getGatewayToolCallerIdentity(): GatewayToolCallerIdentity | undefined {
   return gatewayToolCallerStorage.getStore();
+}
+
+/**
+ * A run this caller launches into its own delegation lineage may keep
+ * `operator.approvals` only when a person's message started the caller's run.
+ * Dispatch still bounds it by the caller's operator authority and scoped ceiling.
+ */
+export function canGatewayToolCallerDelegateApprovals(): boolean {
+  return getGatewayToolCallerIdentity()?.trigger === "user";
 }
 
 /** Selection is model input; only the turn's host-owned participants grant a target. */
@@ -329,6 +343,7 @@ export async function withGatewayToolCallerIdentity<T>(
     }
   }
   const operatorAuthority = inheritedOwner?.operatorAuthority ?? identity.operatorAuthority;
+  const trigger = inheritedOwner ? inheritedOwner.trigger : identity.trigger;
   const approvalAuthorityCheck =
     inheritedOwner?.approvalAuthorityCheck ?? identity.approvalAuthorityCheck;
   const signedAgentRuntimeIdentityToken =
@@ -398,6 +413,7 @@ export async function withGatewayToolCallerIdentity<T>(
       ...(embeddedRunToolAuthorityBinding ? { embeddedRunToolAuthorityBinding } : {}),
       ...(approvalAuthority ? { approvalAuthority } : {}),
       ...(operatorAuthority ? { operatorAuthority } : {}),
+      ...(trigger ? { trigger } : {}),
       ...(approvalAuthorityCheck ? { approvalAuthorityCheck } : {}),
       ...(identity.approvalOwnerPluginId?.trim()
         ? { approvalOwnerPluginId: identity.approvalOwnerPluginId.trim() }

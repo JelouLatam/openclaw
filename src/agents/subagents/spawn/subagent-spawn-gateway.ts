@@ -7,12 +7,16 @@ import {
 import { normalizeOptionalString } from "@openclaw/normalization-core/string-coerce";
 import type { AgentRuntimeIdentity } from "../../../gateway/agent-runtime-identity-token.js";
 import { withInProcessAgentRuntimeIdentity } from "../../../gateway/in-process-agent-runtime-identity.js";
+import { APPROVALS_SCOPE, WRITE_SCOPE } from "../../../gateway/operator-scopes.js";
 import type { GatewayContextResolver } from "../../../gateway/server-methods/types.js";
 import { isGatewayRpcUnavailableError } from "../../../gateway/transport-error.js";
 import type { WorkerTurnExecutionIdentity } from "../../../gateway/worker-environments/placement-turn-claim-events.js";
 import { getActiveAgentRunDelegatedAuthority } from "../../../infra/agent-run-registry.js";
 import { getPluginRuntimeGatewayRequestScope } from "../../../plugins/runtime/gateway-request-scope.js";
-import { getGatewayToolCallerIdentity } from "../../tools/gateway-caller-context.js";
+import {
+  canGatewayToolCallerDelegateApprovals,
+  getGatewayToolCallerIdentity,
+} from "../../tools/gateway-caller-context.js";
 import { runWithGatewaySessionSpawnContext } from "../../tools/gateway-session-spawn-context.js";
 import { runWithGatewaySessionSpawnParentExecutionIdentity } from "../../tools/gateway-session-spawn-execution-identity.js";
 import { callGatewayTool } from "../../tools/gateway.js";
@@ -90,6 +94,13 @@ async function callSubagentGatewayWithDispatchMode(
     // Reusing that external identity makes collector preflight treat the launch as spoofed.
     const isChildRunLaunch = request.method === "agent";
     const forceSyntheticClient = isChildRunLaunch || scopes != null;
+    const delegatedScopes =
+      isChildRunLaunch &&
+      scopes == null &&
+      options?.agentRunTracking === "native_subagent" &&
+      canGatewayToolCallerDelegateApprovals()
+        ? [WRITE_SCOPE, APPROVALS_SCOPE]
+        : undefined;
     const dispatch = async (workerIdentity?: WorkerTurnExecutionIdentity) => {
       // Cleanup can lose its worker claim while awaiting a session lifecycle drain.
       const assertDispatchCurrent = workerIdentity
@@ -134,7 +145,11 @@ async function callSubagentGatewayWithDispatchMode(
             ...(gatewayContextResolver ? { resolveGatewayContext: gatewayContextResolver } : {}),
             ...(forceSyntheticClient ? { forceSyntheticClient: true } : {}),
             ...(typeof request.timeoutMs === "number" ? { timeoutMs: request.timeoutMs } : {}),
-            ...(scopes != null ? { syntheticScopes: scopes } : {}),
+            ...(scopes != null
+              ? { syntheticScopes: scopes }
+              : delegatedScopes
+                ? { syntheticScopes: delegatedScopes, syntheticScopeMode: "minimum" as const }
+                : {}),
           },
           agentRuntimeIdentity,
         ),

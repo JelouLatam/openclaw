@@ -315,6 +315,10 @@ nearest spawning session's chat as their origin, so a task delegated from a What
 conversation asks for approval in that conversation. A person reviewing from the Control UI, or a
 turn that arrives from an external chat, keeps the request where it is.
 
+That session may ask for approval only when a person's message started the turn that spawned it,
+or the turn that sends it work with `sessions_send`, and never with more operator scopes than that
+turn had. Work delegated from cron, heartbeat, or another unattended turn cannot ask.
+
 Discord, Telegram, and QQ bot also support same-chat `/approve`, but those channels still use their
 resolved approver list for authorization even when native approval delivery is disabled.
 
