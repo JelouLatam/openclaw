@@ -743,6 +743,28 @@ describe("buildOpenAIProvider", () => {
     expect(release).toHaveBeenCalledOnce();
   });
 
+  it("reuses the live OpenAI catalog for an hour", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const fetchGuard: LiveModelCatalogFetchGuard = vi.fn(async () => ({
+        response: Response.json({ data: [{ id: "gpt-5.5", object: "model" }] }),
+        finalUrl: "https://api.openai.com/v1/models",
+        release: async () => undefined,
+      }));
+
+      await buildOpenAILiveProviderConfig({ apiKey: "sk-openai", fetchGuard });
+      vi.setSystemTime(Date.now() + 5 * 60_000);
+      await buildOpenAILiveProviderConfig({ apiKey: "sk-openai", fetchGuard });
+      expect(fetchGuard).toHaveBeenCalledTimes(1);
+
+      vi.setSystemTime(Date.now() + 56 * 60_000);
+      await buildOpenAILiveProviderConfig({ apiKey: "sk-openai", fetchGuard });
+      expect(fetchGuard).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("does not surface platform models omitted by the account's live catalog", async () => {
     const fetchGuard: LiveModelCatalogFetchGuard = vi.fn(async () => ({
       response: Response.json({ data: [{ id: "gpt-5.5", object: "model" }] }),
