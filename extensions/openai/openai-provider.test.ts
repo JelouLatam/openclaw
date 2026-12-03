@@ -394,6 +394,37 @@ describe("buildOpenAIProvider", () => {
     expect(release).toHaveBeenCalledOnce();
   });
 
+  it("reuses the live OpenAI catalog for an hour", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const fetchGuard = vi.fn<LiveModelCatalogFetchGuard>(async ({ url }) => ({
+        response: Response.json({ data: [{ id: "gpt-5.5", object: "model" }] }),
+        finalUrl: url,
+        release: async () => undefined,
+      }));
+      const modelListFetches = () =>
+        fetchGuard.mock.calls.filter(([{ url }]) => url === "https://api.openai.com/v1/models")
+          .length;
+      const run = () =>
+        runCatalogWithFetchGuard({
+          fetchGuard,
+          auth: { mode: "api_key", apiKey: "sk-openai", source: "env" },
+        });
+
+      await run();
+      expect(modelListFetches()).toBe(1);
+      vi.setSystemTime(Date.now() + 5 * 60_000);
+      await run();
+      expect(modelListFetches()).toBe(1);
+
+      vi.setSystemTime(Date.now() + 56 * 60_000);
+      await run();
+      expect(modelListFetches()).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each(["gpt-5.6-sol"])(
     "prefers auth-aware Codex runtime metadata for %s over static OpenAI catalog rows",
     (modelId) => {

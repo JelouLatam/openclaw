@@ -60,7 +60,10 @@ import { isSIWCAuthFlow, TOKEN_SHARING_RESOURCE } from "./token-sharing.js";
 
 const PROVIDER_ID = "openai";
 
-const OPENAI_CODEX_MODELS_CACHE_TTL_MS = 60_000;
+// Each expiry re-arms a prepared-catalog refresh for every agent, one at a time
+// in a single worker; with a 60 s TTL and dozens of agents the round never ends
+// and pins a core (openclaw/openclaw#161379).
+const OPENAI_CODEX_MODELS_CACHE_TTL_MS = 60 * 60_000;
 export const OPENAI_CATALOG_AUGMENTATIONS = [
   {
     id: OPENAI_GPT_55_PRO_MODEL_ID,

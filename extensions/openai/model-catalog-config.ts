@@ -17,7 +17,10 @@ import { discoverOpenAIPlatformAccessPrograms } from "./platform-access-programs
 
 const PROVIDER_ID = "openai";
 const OPENAI_MODELS_ENDPOINT = "https://api.openai.com/v1/models";
-const OPENAI_MODELS_CACHE_TTL_MS = 60_000;
+// Each expiry re-arms a prepared-catalog refresh for every agent, one at a time
+// in a single worker; with a 60 s TTL and dozens of agents the round never ends
+// and pins a core (openclaw/openclaw#161379).
+const OPENAI_MODELS_CACHE_TTL_MS = 60 * 60_000;
 export const OPENAI_GPT_54_MAX_TOKENS = 128_000;
 export const OPENAI_CHAT_LATEST_COST = {
   input: 5,
