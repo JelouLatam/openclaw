@@ -97,8 +97,11 @@ const OPENAI_MODELS_ENDPOINT = "https://api.openai.com/v1/models";
 // the provider contract test fails when that managed-runtime pin changes.
 const OPENAI_CODEX_CLIENT_VERSION = "0.158.0";
 const OPENAI_CODEX_MODELS_ENDPOINT = `${OPENAI_CODEX_RESPONSES_BASE_URL}/models?client_version=${OPENAI_CODEX_CLIENT_VERSION}`;
-const OPENAI_MODELS_CACHE_TTL_MS = 60_000;
-const OPENAI_CODEX_MODELS_CACHE_TTL_MS = 60_000;
+// Each expiry re-arms a prepared-catalog refresh for every agent, one at a time
+// in a single worker; with a 60 s TTL and dozens of agents the round never ends
+// and pins a core (openclaw/openclaw#161379).
+const OPENAI_MODELS_CACHE_TTL_MS = 60 * 60_000;
+const OPENAI_CODEX_MODELS_CACHE_TTL_MS = 60 * 60_000;
 const OPENAI_CODEX_GPT_56_CONTEXT_WINDOW = 372_000;
 const OPENAI_GPT_55_PRO_CONTEXT_WINDOW = 1_050_000;
 const OPENAI_GPT_54_CONTEXT_TOKENS = 1_050_000;
