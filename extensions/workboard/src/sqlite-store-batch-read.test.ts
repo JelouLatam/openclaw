@@ -243,8 +243,7 @@ describe("workboard sqlite batch card read", () => {
             target.id,
             { version: 1, card: { ...target, updatedAt: target.updatedAt + 1 } },
             revisionMatches ? target.updatedAt : target.updatedAt - 1,
-            "slot-owner",
-            3000,
+            { ownerId: "slot-owner", now: 3000, limit: 1 },
           );
           if (expected === "native-error") {
             await expect(claim).rejects.toMatchObject({ code: "ERR_OUT_OF_RANGE" });
@@ -351,8 +350,7 @@ describe("workboard sqlite batch card read", () => {
             target.id,
             { version: 1, card: next },
             target.updatedAt,
-            scenario.ownerId ?? "slot-owner",
-            1_000_000,
+            { ownerId: scenario.ownerId ?? "slot-owner", now: 1_000_000, limit: 1 },
           ),
         ).resolves.toBe(scenario.expected);
         await expect(stores.cards.lookup(target.id)).resolves.toEqual({
@@ -382,8 +380,7 @@ describe("workboard sqlite batch card read", () => {
             target.id,
             { version: 1, card: next },
             target.updatedAt,
-            "slot-owner",
-            3000,
+            { ownerId: "slot-owner", now: 3000, limit: 1 },
           ),
         ).resolves.toBe("updated");
         await expect(stores.cards.lookup(target.id)).resolves.toEqual({ version: 1, card: next });
@@ -417,8 +414,7 @@ describe("workboard sqlite batch card read", () => {
             target.id,
             { version: 1, card: next },
             target.updatedAt,
-            "slot-owner",
-            3000,
+            { ownerId: "slot-owner", now: 3000, limit: 1 },
           ),
         ).rejects.toThrow("UNIQUE constraint failed");
         await expect(stores.cards.lookup(target.id)).resolves.toEqual({ version: 1, card: target });

@@ -6,6 +6,7 @@ import type {
   WorkboardWorkspace,
   WorkboardWorkspaceAccess,
 } from "@openclaw/workboard-contract";
+import type { WorkboardOwnerSlot } from "./persistence-types.js";
 
 export type { WorkboardBoardSummary } from "@openclaw/workboard-contract";
 
@@ -47,7 +48,7 @@ export type WorkboardUpdateCardOptions = {
   event?: Omit<WorkboardEvent, "id" | "at">;
   eventAt?: number;
   expectedUpdatedAt?: number;
-  ownerSlot?: { ownerId: string; now: number };
+  ownerSlot?: WorkboardOwnerSlot;
   preserveProofId?: string;
 };
 export type WorkboardCommentInput = { body?: unknown };

@@ -21,7 +21,11 @@ import {
 } from "./dispatcher-workspace.js";
 import { workboardSessionKeyForCard } from "./session-link.js";
 import { cardBoardId } from "./store-card-helpers.js";
-import { workboardCardConsumesOwnerSlot, workboardCardSlotOwner } from "./store-constants.js";
+import {
+  workboardBoardOwnerSlotLimit,
+  workboardCardConsumesOwnerSlot,
+  workboardCardSlotOwner,
+} from "./store-constants.js";
 import { WorkboardStore, type WorkboardDispatchResult } from "./store.js";
 import {
   assertCanonicalWorkboardRootAccess,
@@ -224,7 +228,8 @@ function sortReadyCards(a: WorkboardCard, b: WorkboardCard): number {
 }
 
 function selectStartableCards(
-  cards: WorkboardCard[],
+  activeByOwner: ReadonlyMap<string, number>,
+  ownerSlotLimit: (card: WorkboardCard) => number,
   limit: number,
   candidates: WorkboardCard[],
   ownerOverride: string | undefined,
@@ -233,14 +238,6 @@ function selectStartableCards(
 ): { cards: WorkboardCard[]; rejection?: WorkboardStartFailure } {
   if (limit <= 0) {
     return { cards: [] };
-  }
-  const runningByOwner = new Map<string, number>();
-  for (const card of cards) {
-    if (!workboardCardConsumesOwnerSlot(card, now)) {
-      continue;
-    }
-    const owner = workboardCardSlotOwner(card);
-    runningByOwner.set(owner, (runningByOwner.get(owner) ?? 0) + 1);
   }
   const selected: WorkboardCard[] = [];
   const fallback: WorkboardCard[] = [];
@@ -259,8 +256,8 @@ function selectStartableCards(
               card.status !== "todo" &&
               card.status !== "ready"
             ? `Card cannot start from ${card.status}; move it to backlog, todo, or ready first.`
-            : (runningByOwner.get(owner) ?? 0) > 0
-              ? `Owner ${owner} already has active Workboard work; complete or stop it before starting another card.`
+            : (activeByOwner.get(owner) ?? 0) >= ownerSlotLimit(card)
+              ? `Owner ${owner} already has ${activeByOwner.get(owner)} active Workboard card(s); this board allows ${ownerSlotLimit(card)}. Complete or stop one before starting another card.`
               : undefined;
     if (rejection !== undefined) {
       if (mode === "exact") {
@@ -327,14 +324,26 @@ async function runWorkboardDispatch(
   const cards = await params.store.list();
   const candidates = directCard ? [directCard] : await params.store.list({ boardId });
   const ownerOverride = params.options?.ownerId?.trim() || undefined;
-  const startedOwners = new Set<string>();
+  const { boards } = await params.store.listBoards();
+  const boardsById = new Map(boards.map((board) => [board.id, board]));
+  const ownerSlotLimit = (card: WorkboardCard) =>
+    workboardBoardOwnerSlotLimit(boardsById.get(cardBoardId(card)));
+  // Owner capacity is shared across boards; each card's board sets how much of it may be used.
+  const activeByOwner = new Map<string, number>();
+  for (const card of cards) {
+    if (workboardCardConsumesOwnerSlot(card, now)) {
+      const owner = workboardCardSlotOwner(card);
+      activeByOwner.set(owner, (activeByOwner.get(owner) ?? 0) + 1);
+    }
+  }
   // Allow one fallback per worker slot without draining the queue during an outage.
   const maxAttempts = maxStarts * 2;
   let acceptedStarts = 0;
   let attemptedStarts = 0;
 
   const selection = selectStartableCards(
-    cards,
+    activeByOwner,
+    ownerSlotLimit,
     maxStarts,
     candidates,
     ownerOverride,
@@ -349,7 +358,7 @@ async function runWorkboardDispatch(
     if (acceptedStarts >= maxStarts || attemptedStarts >= maxAttempts) {
       break;
     }
-    if (startedOwners.has(ownerId)) {
+    if ((activeByOwner.get(ownerId) ?? 0) >= ownerSlotLimit(card)) {
       continue;
     }
     const sessionKey = workboardSessionKeyForCard(card);
@@ -522,7 +531,7 @@ async function runWorkboardDispatch(
           })
           .catch(() => undefined)) ?? acceptedCard;
       acceptedStarts += 1;
-      startedOwners.add(ownerId);
+      activeByOwner.set(ownerId, (activeByOwner.get(ownerId) ?? 0) + 1);
       started.push({
         cardId: updated.id,
         title: updated.title,

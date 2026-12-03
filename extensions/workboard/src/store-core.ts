@@ -837,8 +837,7 @@ export class WorkboardCoreStore extends WorkboardStoreRuntime {
         next.id,
         { version: 1, card: next },
         expectedUpdatedAt,
-        options.ownerSlot.ownerId,
-        options.ownerSlot.now,
+        options.ownerSlot,
       );
       if (result === "owner_busy") {
         throw new Error(`Owner ${options.ownerSlot.ownerId} already has active Workboard work.`);

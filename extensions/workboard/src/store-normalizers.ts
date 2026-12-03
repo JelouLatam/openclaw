@@ -164,6 +164,10 @@ function normalizeOrchestration(
     Number.isFinite(record.autoDecomposePerDispatch)
       ? Math.max(1, Math.min(20, Math.trunc(record.autoDecomposePerDispatch)))
       : fallback?.autoDecomposePerDispatch;
+  const maxActivePerOwner =
+    typeof record.maxActivePerOwner === "number" && Number.isFinite(record.maxActivePerOwner)
+      ? Math.max(1, Math.min(20, Math.trunc(record.maxActivePerOwner)))
+      : fallback?.maxActivePerOwner;
   const defaultAssignee = normalizeBoundedString(
     record.defaultAssignee,
     fallback?.defaultAssignee,
@@ -179,6 +183,7 @@ function normalizeOrchestration(
   const next: WorkboardOrchestrationSettings = {
     ...(autoDecompose !== undefined ? { autoDecompose } : {}),
     ...(autoDecomposePerDispatch ? { autoDecomposePerDispatch } : {}),
+    ...(maxActivePerOwner ? { maxActivePerOwner } : {}),
     ...(defaultAssignee ? { defaultAssignee } : {}),
     ...(orchestratorProfile ? { orchestratorProfile } : {}),
   };

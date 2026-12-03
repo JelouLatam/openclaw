@@ -87,15 +87,9 @@ function createPausedCardStore(delegate: WorkboardCardStore) {
         }
         return updated;
       },
-      async claimIfOwnerAvailable(key, value, expectedUpdatedAt, ownerId, now) {
+      async claimIfOwnerAvailable(key, value, expectedUpdatedAt, ownerSlot) {
         await beforeWrite();
-        const result = await delegate.claimIfOwnerAvailable(
-          key,
-          value,
-          expectedUpdatedAt,
-          ownerId,
-          now,
-        );
+        const result = await delegate.claimIfOwnerAvailable(key, value, expectedUpdatedAt, ownerSlot);
         if (result === "updated") {
           await afterWrite(key, value);
         }
