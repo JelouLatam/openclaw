@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { crc32 } from "node:zlib";
-import * as tar from "tar";
+import * as tar from "tar/raw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createClawHubParentAuthorization,
@@ -154,9 +154,8 @@ function fixture(
   );
   writeFileSync(join(packageDir, "openclaw.plugin.json"), JSON.stringify({ id: packageId }));
   const tarballPath = join(artifactDir, `${packageId}.tgz`);
-  tar.create(
+  tar.createSync(
     {
-      sync: true,
       cwd: directory,
       file: tarballPath,
       gzip: true,

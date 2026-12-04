@@ -101,7 +101,7 @@ overrides:
   qs: 6.17.1
   node-domexception: "npm:@nolyfill/domexception@1.0.28"
   typebox: 1.4.3
-  tar: 7.5.24
+  tar: 8.0.5
   tough-cookie: 6.0.2
   "tsdown>rolldown-plugin-dts": 0.28.8
   # Keep both Lit analyzers on the same classic compiler until they support native TS7.
@@ -155,7 +155,6 @@ patchedDependencies:
   "@openclaw/crabline@0.2.0": patches/@openclaw__crabline@0.2.0.patch
   playwright-core@1.64.1: patches/playwright-core@1.64.1.patch
   minizlib@3.1.0: patches/minizlib@3.1.0.patch
-  tar@7.5.24: patches/tar@7.5.24.patch
   "baileys@7.0.0-rc14": patches/baileys@7.0.0-rc14.patch
   "matrix-js-sdk@44.0.0": patches/matrix-js-sdk@44.0.0.patch
   "@novnc/novnc@1.7.0": patches/@novnc__novnc@1.7.0.patch

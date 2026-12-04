@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { expectDefined } from "@openclaw/normalization-core";
-import * as tar from "tar";
+import * as tar from "tar/raw";
 import { describe, expect, it } from "vitest";
 import { backupRestoreCommand } from "../commands/backup-restore.js";
 import { backupCreateCommand } from "../commands/backup.js";
@@ -90,7 +90,7 @@ describe("createBackupArchive SQLite alternative filenames", () => {
               ).toBe(false);
             }
 
-            await tar.x({ file: result.archivePath, gzip: true, cwd: extractDir });
+            await tar.x({ file: result.archivePath, cwd: extractDir });
             const archivedDb = new sqlite.DatabaseSync(
               path.join(
                 extractDir,
