@@ -993,7 +993,9 @@ describe("dispatchAndStartWorkboardCards", () => {
     const first = await create("First case");
     const second = await create("Second case");
     const third = await create("Third case");
-    const run = vi.fn().mockImplementation(async ({ idempotencyKey }) => ({ runId: idempotencyKey }));
+    const run = vi
+      .fn()
+      .mockImplementation(async ({ idempotencyKey }) => ({ runId: idempotencyKey }));
 
     const initial = await dispatchAndStartWorkboardCards({
       store,
