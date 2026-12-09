@@ -116,9 +116,9 @@ export class WorkboardStoreRuntime {
         ),
       deleteIfUpdatedAt: (key, expectedUpdatedAt) =>
         this.trackMutation(() => store.deleteIfUpdatedAt(key, expectedUpdatedAt), Boolean, key),
-      claimIfOwnerAvailable: (key, value, expectedUpdatedAt, ownerId, now) =>
+      claimIfOwnerAvailable: (key, value, expectedUpdatedAt, ownerSlot) =>
         this.trackMutation(
-          () => store.claimIfOwnerAvailable(key, value, expectedUpdatedAt, ownerId, now),
+          () => store.claimIfOwnerAvailable(key, value, expectedUpdatedAt, ownerSlot),
           (result) => result === "updated",
           key,
         ),
