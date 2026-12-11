@@ -40,6 +40,7 @@ type WorkboardSqliteLink = {
   brokerClosed: boolean;
   brokerCleanup: boolean;
   lost: boolean;
+  generation: number;
 };
 
 export function createWorkboardSqliteStores(options: {
@@ -85,9 +86,17 @@ export function createWorkboardSqliteStores(options: {
     }
   }
   async function releaseLostLinks() {
+    let failure: { error: unknown } | undefined;
     for (const lost of lostLinks) {
-      await cleanup(lost);
-      lostLinks.delete(lost);
+      try {
+        await cleanup(lost);
+        lostLinks.delete(lost);
+      } catch (error) {
+        failure ??= { error };
+      }
+    }
+    if (failure) {
+      throw failure.error;
     }
   }
   function openStore() {
@@ -97,6 +106,7 @@ export function createWorkboardSqliteStores(options: {
       input: undefined,
     });
   }
+  let generations = 0;
   function connect(replacement: boolean): WorkboardSqliteLink {
     const store = replacement ? releaseLostLinks().then(openStore) : openStore();
     const link: WorkboardSqliteLink = {
@@ -133,6 +143,7 @@ export function createWorkboardSqliteStores(options: {
       brokerClosed: false,
       brokerCleanup: false,
       lost: false,
+      generation: replacement ? (generations += 1) : 0,
     };
     void link.opened.catch(() => {});
     return link;
@@ -146,7 +157,8 @@ export function createWorkboardSqliteStores(options: {
     return current;
   }
   async function noteWorkerLoss(link: WorkboardSqliteLink, error: unknown) {
-    if (link.lost || extractErrorCode(error) !== "unavailable") {
+    const code = extractErrorCode(error);
+    if (link.lost || (code !== "unavailable" && code !== "outcome-unknown")) {
       return;
     }
     const store = await link.store.catch(() => undefined);
@@ -228,7 +240,13 @@ export function createWorkboardSqliteStores(options: {
       }
     },
     ready,
-    dataVersion: () => run(undefined, (connection) => execute("dataVersion", { connection })),
+    dataVersion: () =>
+      run(
+        undefined,
+        async (connection) =>
+          (await execute("dataVersion", { connection })) +
+          (linkScope.getStore()?.generation ?? 0) * 2 ** 32,
+      ),
     cards: {
       register: bindOperation((connection, args) =>
         execute("cards.register", { connection, args }, true),

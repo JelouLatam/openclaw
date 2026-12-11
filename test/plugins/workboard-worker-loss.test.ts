@@ -82,11 +82,15 @@ it("the Workboard reads its cards again after a caller aborts an agent database 
   );
   await aborted.release().catch(() => undefined);
 
+  const versions = await Promise.all(boards.map((board) => board.ready));
   const firstReads = await Promise.allSettled(boards.map((board) => board.dataVersion()));
   expect(
     firstReads.filter((read) => read.status === "rejected").map((read) => String(read.reason)),
-  ).toEqual(["SqliteWorkerError: This operation was aborted"]);
-  for (const board of boards) {
+  ).toContain("SqliteWorkerError: This operation was aborted");
+  for (const [index, board] of boards.entries()) {
     await expect(board.cards.lookup("missing")).resolves.toBeUndefined();
+    if (firstReads[index]?.status === "rejected") {
+      expect(await board.dataVersion()).not.toBe(versions[index]);
+    }
   }
 });
