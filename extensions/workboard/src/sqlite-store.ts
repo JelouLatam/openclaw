@@ -2,8 +2,10 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import path from "node:path";
 import { extractErrorCode } from "openclaw/plugin-sdk/error-runtime";
 import {
+  isSqliteWorkerStoreAvailable,
   openSqliteWorkerStore,
   runSqliteWorkerStoreOperation,
+  type SqliteWorkerStore,
 } from "openclaw/plugin-sdk/sqlite-runtime";
 import type {
   PersistedWorkboardAttachment,
@@ -31,79 +33,128 @@ type WorkboardSqliteStores = {
   runWithWriteAuthority: WorkboardWriteAuthority;
 };
 
+type WorkboardSqliteLink = {
+  store: Promise<SqliteWorkerStore<WorkboardSqliteWorkerOperations>>;
+  opened: Promise<WorkboardSqliteOperations["connection.open"]["output"]>;
+  ownedConnection: number | undefined;
+  brokerClosed: boolean;
+  brokerCleanup: boolean;
+  lost: boolean;
+};
+
 export function createWorkboardSqliteStores(options: {
   dbPath?: string;
   env?: NodeJS.ProcessEnv;
   workerModuleUrl: URL;
 }): WorkboardSqliteStores {
   const databasePath = path.resolve(options.dbPath ?? resolveWorkboardSqlitePath(options.env));
-  const worker = openSqliteWorkerStore<WorkboardSqliteWorkerOperations>({
-    moduleUrl: options.workerModuleUrl,
-    databasePath,
-    input: undefined,
-  });
-  let ownedConnection: number | undefined;
-  let brokerClosed = false;
-  let brokerCleanup = false;
   let sealed = false;
   let openingFailure: { error: unknown } | undefined;
   let closing: Promise<void> | undefined;
   const operations = new Set<Promise<unknown>>();
+  const lostLinks = new Set<WorkboardSqliteLink>();
   const writeAuthority = new AsyncLocalStorage<{ active: boolean; assertCurrent?: () => void }>();
-  async function cleanup() {
+  const linkScope = new AsyncLocalStorage<WorkboardSqliteLink>();
+  async function cleanup(link: WorkboardSqliteLink) {
     // Rejected admission stays broker-owned; this facade received no lease to release.
-    const store = await worker.catch(() => undefined);
+    const store = await link.store.catch(() => undefined);
     if (!store) {
       return;
     }
-    if (ownedConnection !== undefined && !brokerCleanup) {
+    if (link.ownedConnection !== undefined && !link.brokerCleanup) {
       const result = await store
-        .execute({ type: "connection.close", input: { connection: ownedConnection } })
+        .execute({ type: "connection.close", input: { connection: link.ownedConnection } })
         .catch((error: unknown) => {
           const code = extractErrorCode(error);
           if (code === "closed" || code === "unavailable" || code === "outcome-unknown") {
             // Terminal transport cleanup belongs to the broker's joined retirement.
-            brokerCleanup = true;
+            link.brokerCleanup = true;
             return undefined;
           }
           throw error;
         });
       if (result !== undefined) {
         unwrapWorkboardSqliteResult(result);
-        ownedConnection = undefined;
+        link.ownedConnection = undefined;
       }
     }
-    if (!brokerClosed) {
+    if (!link.brokerClosed) {
       await store.close();
-      brokerClosed = true;
-      ownedConnection = undefined;
+      link.brokerClosed = true;
+      link.ownedConnection = undefined;
     }
   }
-  const opened = worker
-    .then(async (store) => {
-      const result = await store.execute({ type: "connection.open", input: undefined });
-      if (result.ok) {
-        ownedConnection = result.value.connection;
-        return result.value;
-      }
-      ownedConnection = result.failure.cleanupConnection;
-      return unwrapWorkboardSqliteResult<WorkboardSqliteOperations["connection.open"]["output"]>(
-        result,
-      );
-    })
-    .catch(async (error: unknown) => {
-      openingFailure = { error };
-      sealed = true;
-      if (ownedConnection === undefined) {
-        try {
-          await cleanup();
-        } catch {
-          /* Explicit close retains the failed broker cleanup. */
-        }
-      }
-      throw error;
+  async function releaseLostLinks() {
+    for (const lost of lostLinks) {
+      await cleanup(lost);
+      lostLinks.delete(lost);
+    }
+  }
+  function openStore() {
+    return openSqliteWorkerStore<WorkboardSqliteWorkerOperations>({
+      moduleUrl: options.workerModuleUrl,
+      databasePath,
+      input: undefined,
     });
-  const ready = opened.then((value) => value.dataVersion);
+  }
+  function connect(replacement: boolean): WorkboardSqliteLink {
+    const store = replacement ? releaseLostLinks().then(openStore) : openStore();
+    const link: WorkboardSqliteLink = {
+      store,
+      opened: store
+        .then(async (opened) => {
+          const result = await opened.execute({ type: "connection.open", input: undefined });
+          if (result.ok) {
+            link.ownedConnection = result.value.connection;
+            return result.value;
+          }
+          link.ownedConnection = result.failure.cleanupConnection;
+          return unwrapWorkboardSqliteResult<
+            WorkboardSqliteOperations["connection.open"]["output"]
+          >(result);
+        })
+        .catch(async (error: unknown) => {
+          if (replacement) {
+            link.lost = true;
+            throw error;
+          }
+          openingFailure = { error };
+          sealed = true;
+          if (link.ownedConnection === undefined) {
+            try {
+              await cleanup(link);
+            } catch {
+              /* Explicit close retains the failed broker cleanup. */
+            }
+          }
+          throw error;
+        }),
+      ownedConnection: undefined,
+      brokerClosed: false,
+      brokerCleanup: false,
+      lost: false,
+    };
+    void link.opened.catch(() => {});
+    return link;
+  }
+  let current = connect(false);
+  function activeLink(): WorkboardSqliteLink {
+    if (current.lost) {
+      lostLinks.add(current);
+      current = connect(true);
+    }
+    return current;
+  }
+  async function noteWorkerLoss(link: WorkboardSqliteLink, error: unknown) {
+    if (link.lost || extractErrorCode(error) !== "unavailable") {
+      return;
+    }
+    const store = await link.store.catch(() => undefined);
+    if (store && !isSqliteWorkerStoreAvailable(store)) {
+      link.lost = true;
+    }
+  }
+  const ready = current.opened.then((value) => value.dataVersion);
   void ready.catch(() => {});
   async function execute<K extends keyof WorkboardSqliteOperations>(
     type: K,
@@ -111,7 +162,7 @@ export function createWorkboardSqliteStores(options: {
     writes = false,
   ): Promise<WorkboardSqliteOperations[K]["output"]> {
     const authority = writes ? writeAuthority.getStore() : undefined;
-    const store = await worker;
+    const store = await (linkScope.getStore() ?? current).store;
     if (!authority) {
       return unwrapWorkboardSqliteResult(await store.execute({ type, input }));
     }
@@ -145,10 +196,16 @@ export function createWorkboardSqliteStores(options: {
       throw new Error("Workboard SQLite connection is closed.");
     }
     const captured = structuredClone(args);
-    const pending = opened.then(({ connection }) => operation(connection, captured));
+    const link = activeLink();
+    const pending = linkScope.run(link, () =>
+      link.opened.then(({ connection }) => operation(connection, captured)),
+    );
     operations.add(pending);
     try {
       return await pending;
+    } catch (error) {
+      await noteWorkerLoss(link, error);
+      throw error;
     } finally {
       operations.delete(pending);
     }
@@ -256,8 +313,9 @@ export function createWorkboardSqliteStores(options: {
           while (operations.size) {
             await Promise.allSettled(operations);
           }
-          await opened.catch(() => undefined);
-          await cleanup();
+          await current.opened.catch(() => undefined);
+          await releaseLostLinks();
+          await cleanup(current);
         })
         .catch((error: unknown) => {
           closing = undefined;
