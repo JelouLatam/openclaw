@@ -752,6 +752,7 @@ export const databaseWorkerCoreTestFiles = [
   "test/plugins/dreaming-cron-doctor.integration.test.ts",
   "test/plugins/memory-dreaming-cron.test.ts",
   "test/plugins/workboard-automation-authority.test.ts",
+  "test/plugins/workboard-worker-loss.test.ts",
   "src/state/creator-namespace-migration.test.ts",
   "src/agents/auth-profiles/store-owner-publication.test.ts",
   "src/agents/auth-profiles/usage.inherited-owner.test.ts",
