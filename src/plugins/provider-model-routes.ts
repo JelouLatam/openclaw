@@ -9,7 +9,7 @@ import {
   resolveMergedModelProviderConfig,
   resolveMergedModelProviderModels,
 } from "../config/model-provider-config.js";
-import { projectConfigOntoRuntimeSourceSnapshot } from "../config/runtime-source-projection.js";
+import { readRuntimeSourceModels } from "../config/runtime-source-projection.js";
 import type { ModelApi, ModelDefinitionConfig } from "../config/types.models.js";
 import type { OpenClawConfig } from "../config/types.openclaw.js";
 import type {
@@ -167,9 +167,10 @@ export function createProviderModelRoutesResolver(params: {
       ? () => "present" as const
       : createModelProviderRouteOverrideResolver({
           provider,
-          // Runtime defaults are metadata, not authored request overrides.
+          // Runtime defaults copy catalog capabilities into rows. Only authored
+          // settings count as request overrides, and only models affect this lookup.
           authoredConfig: params.config
-            ? projectConfigOntoRuntimeSourceSnapshot(params.config)
+            ? { models: readRuntimeSourceModels(params.config) }
             : undefined,
           canonicalizeModelId,
         });

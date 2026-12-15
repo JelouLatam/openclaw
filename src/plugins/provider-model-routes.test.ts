@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { configForProviders, modelDefinition } from "../agents/model-auth.fixtures.test-support.js";
+import { resetConfigRuntimeState, setRuntimeConfigSnapshot } from "../config/runtime-snapshot.js";
 import * as sourceProjection from "../config/runtime-source-projection.js";
 import type { ModelProviderConfig } from "../config/types.models.js";
 import type { OpenClawConfig } from "../config/types.openclaw.js";
@@ -34,10 +35,52 @@ describe("provider model route adapter", () => {
     });
   const resolve = (options: Parameters<typeof resolveProviderModelRoutes>[0]) =>
     resolveProviderModelRoutes({ env: {}, surface: { resolveModelRoutes }, ...options });
+
+  it("reads authored overrides without traversing unrelated agent entries", ({
+    onTestFinished,
+  }) => {
+    onTestFinished(() => resetConfigRuntimeState());
+    const readEntries = vi.fn(() => ({ example: {} }));
+    const provider = { baseUrl: "https://provider.example.test", models: [] };
+    const source = {
+      agents: {
+        get entries() {
+          return readEntries();
+        },
+      },
+      models: { providers: { example: provider } },
+    };
+    const runtime = {
+      agents: { entries: { example: {} } },
+      models: { providers: { example: { ...provider, authHeader: true } } },
+    };
+    setRuntimeConfigSnapshot(runtime, source);
+    readEntries.mockClear();
+    const config = structuredClone(runtime);
+    const resolveExampleRoutes = vi.fn((_context: ProviderResolveModelRoutesContext) => ({
+      kind: "indeterminate" as const,
+    }));
+    const params = {
+      provider: "example",
+      config,
+      surface: { resolveModelRoutes: resolveExampleRoutes },
+    };
+    resolveProviderModelRoutes({ ...params, config: { ...runtime } });
+    resolveProviderModelRoutes(params);
+    config.models.providers.example.authHeader = false;
+    resolveProviderModelRoutes(params);
+    expect(resolveExampleRoutes.mock.calls.map(([ctx]) => ctx.requestTransportOverrides)).toEqual([
+      "none",
+      "none",
+      "present",
+    ]);
+    expect(readEntries).not.toHaveBeenCalled();
+  });
+
   it.each(["present", undefined] as const)(
     "projects authored overrides only when the request has not already established them (%s)",
     (requestTransportOverrides) => {
-      const project = vi.spyOn(sourceProjection, "projectConfigOntoRuntimeSourceSnapshot");
+      const project = vi.spyOn(sourceProjection, "readRuntimeSourceModels");
       const resolveRoutes = createProviderModelRoutesResolver({
         provider: "fixture",
         requestTransportOverrides,
