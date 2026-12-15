@@ -9,7 +9,7 @@ import {
   resolveMergedModelProviderConfig,
   resolveMergedModelProviderModels,
 } from "../config/model-provider-config.js";
-import { projectConfigOntoRuntimeSourceSnapshot } from "../config/runtime-source-projection.js";
+import { readRuntimeSourceModels } from "../config/runtime-source-projection.js";
 import type { ModelApi, ModelDefinitionConfig } from "../config/types.models.js";
 import type { OpenClawConfig } from "../config/types.openclaw.js";
 import type {
@@ -131,11 +131,6 @@ export function createProviderModelRoutesResolver(params: {
     return () => null;
   }
   const providerConfig = resolveMergedModelProviderConfig(params.config, provider);
-  // Runtime defaults copy catalog capabilities into configured model rows. Route
-  // eligibility must read the authored view or metadata looks like request behavior.
-  const authoredConfig = params.config
-    ? projectConfigOntoRuntimeSourceSnapshot(params.config)
-    : undefined;
   const configuredProvider = providerConfig
     ? { api: providerConfig.api, baseUrl: providerConfig.baseUrl }
     : undefined;
@@ -160,7 +155,11 @@ export function createProviderModelRoutesResolver(params: {
       ? () => "present" as const
       : createModelProviderRouteOverrideResolver({
           provider,
-          authoredConfig,
+          // Runtime defaults copy catalog capabilities into rows. Only authored
+          // settings count as request overrides, and only models affect this lookup.
+          authoredConfig: params.config
+            ? { models: readRuntimeSourceModels(params.config) }
+            : undefined,
           canonicalizeModelId,
         });
   const providerRouteOverridePresence = resolveRouteOverridePresence();

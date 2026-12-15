@@ -17,6 +17,20 @@ export function captureRuntimeConfig(config: OpenClawConfig): OpenClawConfig {
 
 /** Projects a runtime-derived config back onto the active authored source snapshot. */
 export function projectConfigOntoRuntimeSourceSnapshot(config: OpenClawConfig): OpenClawConfig {
+  return projectRuntimeSource(config, "all");
+}
+
+/** Read only the authored model settings. The returned view may belong to the active snapshot. */
+export function readRuntimeSourceModels(config: OpenClawConfig): OpenClawConfig["models"] {
+  return projectRuntimeSource(config, "models").models;
+}
+
+function modelsOnly(config: OpenClawConfig): OpenClawConfig {
+  // Projection distinguishes an omitted key from an explicit undefined.
+  return Object.hasOwn(config, "models") ? { models: config.models } : {};
+}
+
+function projectRuntimeSource(config: OpenClawConfig, scope: "all" | "models"): OpenClawConfig {
   const captured = getRuntimeConfigCapture(config);
   if (captured) {
     return captured.source;
@@ -44,6 +58,17 @@ export function projectConfigOntoRuntimeSourceSnapshot(config: OpenClawConfig): 
     ) {
       return config;
     }
+  }
+  // Keep the whole-config shape check above: a partial input owns its own defaults.
+  if (scope === "models") {
+    if (config.models === runtimeConfigSnapshot.models && Object.hasOwn(runtime, "models")) {
+      return runtimeConfigSourceSnapshot;
+    }
+    return projectRuntimeChangesOntoSource(
+      modelsOnly(runtimeConfigSourceSnapshot),
+      modelsOnly(runtimeConfigSnapshot),
+      modelsOnly(config),
+    ) as OpenClawConfig;
   }
   return projectRuntimeChangesOntoSource(
     runtimeConfigSourceSnapshot,
