@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { resetConfigRuntimeState, setRuntimeConfigSnapshot } from "../config/runtime-snapshot.js";
 import type { ModelApi } from "../config/types.models.js";
 import type { OpenClawConfig } from "../config/types.openclaw.js";
 import type { ProviderResolveModelRoutesContext } from "../plugin-sdk/provider-model-types.js";
@@ -9,6 +10,43 @@ import {
 } from "./provider-model-routes.js";
 
 describe("provider model route adapter", () => {
+  it("reads authored overrides without traversing unrelated agent entries", ({
+    onTestFinished,
+  }) => {
+    onTestFinished(() => resetConfigRuntimeState());
+    const readEntries = vi.fn(() => ({ example: {} }));
+    const provider = { baseUrl: "https://provider.example.test", models: [] };
+    const source = {
+      agents: {
+        get entries() {
+          return readEntries();
+        },
+      },
+      models: { providers: { example: provider } },
+    };
+    const runtime = {
+      agents: { entries: { example: {} } },
+      models: { providers: { example: { ...provider, authHeader: true } } },
+    };
+    setRuntimeConfigSnapshot(runtime, source);
+    readEntries.mockClear();
+    const config = structuredClone(runtime);
+    const resolveModelRoutes = vi.fn((_context: ProviderResolveModelRoutesContext) => ({
+      kind: "indeterminate" as const,
+    }));
+    const params = { provider: "example", config, surface: { resolveModelRoutes } };
+    resolveProviderModelRoutes({ ...params, config: { ...runtime } });
+    resolveProviderModelRoutes(params);
+    config.models.providers.example.authHeader = false;
+    resolveProviderModelRoutes(params);
+    expect(resolveModelRoutes.mock.calls.map(([ctx]) => ctx.requestTransportOverrides)).toEqual([
+      "none",
+      "none",
+      "present",
+    ]);
+    expect(readEntries).not.toHaveBeenCalled();
+  });
+
   it.each(["explicit", "inherited"] as const)(
     "preserves %s consumer intent precedence against a provider pin",
     (source) => {
