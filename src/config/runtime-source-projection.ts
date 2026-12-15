@@ -68,7 +68,7 @@ function projectRuntimeSource(config: OpenClawConfig, scope: "all" | "models"): 
       modelsOnly(runtimeConfigSourceSnapshot),
       modelsOnly(runtimeConfigSnapshot),
       modelsOnly(config),
-    ) as OpenClawConfig;
+    ) as OpenClawConfig; // SAFETY: All inputs are configs limited to the optional models key.
   }
   return projectRuntimeChangesOntoSource(
     runtimeConfigSourceSnapshot,
