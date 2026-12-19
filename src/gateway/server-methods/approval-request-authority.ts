@@ -13,6 +13,7 @@ import { listConfiguredSessionStoreAgentIds } from "../../config/sessions/target
 import type { OpenClawConfig } from "../../config/types.openclaw.js";
 import { normalizeAgentId, parseAgentSessionKey } from "../../routing/session-key.js";
 import { assertionSucceeds } from "../../shared/assertion.js";
+import { readUserProfileAliasRevision } from "../../state/user-profile-events.js";
 import { captureGatewayAuthPolicy, isGatewayAuthPolicyCurrent } from "../auth-policy.js";
 import { readGatewayAccessRevision } from "../gateway-access-revision.js";
 import { authorizeOperatorScopesForMethod } from "../method-scopes.js";
@@ -28,6 +29,7 @@ import {
   resolveGatewayOperatorRoleActor,
 } from "../operator-role-policy.js";
 import { resolveSessionStoreIdentity } from "../session-store-key.js";
+import { hasActiveAgentRuntimeAuthority } from "./agent-runtime-authority.js";
 import { readGatewayRequestMutationAuthority } from "./session-mutation-guards.js";
 import type { GatewayRequestHandlerOptions } from "./types.js";
 
@@ -122,7 +124,17 @@ export function createApprovalRequestAuthority(options: GatewayRequestHandlerOpt
   let captureConfigPolicy: (current: OpenClawConfig) => unknown = captureApprovalConfigPolicy;
   let configPolicy = captureConfigPolicy(config);
   let boundSource: ApprovalSource | undefined;
-  const accessRevision = readGatewayAccessRevision();
+  // Unrelated session publications advance the Gateway-wide revision; internal
+  // runtimes are fenced by their live run authority and own role assignment instead.
+  const internalRuntime = approvalRuntime === true || runtimeIdentity !== undefined;
+  const readAccessRevision = internalRuntime
+    ? readUserProfileAliasRevision
+    : readGatewayAccessRevision;
+  const accessRevision = readAccessRevision();
+  const assignmentProfileIds = new Set(
+    [actorProfileId, profileId].filter((id): id is string => id !== undefined),
+  );
+  let assignmentRevoked = false;
   let configRevoked = false;
   let closed = false;
   const observeConfig = () => {
@@ -137,6 +149,12 @@ export function createApprovalRequestAuthority(options: GatewayRequestHandlerOpt
     }
   };
   const releaseConfig = onOperatorRolePolicyChanged((change) => {
+    if (change.kind === "assignment") {
+      if (assignmentProfileIds.has(change.profileId)) {
+        assignmentRevoked = true;
+      }
+      return;
+    }
     if (change.kind !== "config" || change.context !== gatewayContext || configRevoked) {
       return;
     }
@@ -199,7 +217,10 @@ export function createApprovalRequestAuthority(options: GatewayRequestHandlerOpt
       options.context.resolveGatewayContext !== resolveGatewayContext ||
       (resolveGatewayContext?.() ?? options.context) !== gatewayContext ||
       configRevoked ||
-      readGatewayAccessRevision() !== accessRevision
+      (internalRuntime && assignmentRevoked) ||
+      (runtimeIdentity !== undefined &&
+        !hasActiveAgentRuntimeAuthority(client ?? null, options.context)) ||
+      readAccessRevision() !== accessRevision
     ) {
       throw new Error("Approval requester authority changed");
     }
