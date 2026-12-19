@@ -258,7 +258,8 @@ registered panels beside a session. Omitting the session uses the currently
 selected session. The host owns navigation and sidebar presentation, including
 opening from a plugin page before the session pane has mounted. Only the same
 plugin's registered panels can be opened; retained handles expire with their
-view or activation.
+view or activation. `host.ui.openPanel({ id, sessionKey, agentId })` is the same
+call with the exact conversation in one target.
 
 For a document link, use `host.navigation.pageHref(...)` to build a link to a
 registered plugin page. That page can resolve its document and call `openPanel`

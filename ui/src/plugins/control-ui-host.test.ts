@@ -613,6 +613,53 @@ it("opens only owned panels and retires retained view and activation handles", (
   expect(() => host.ui.openPanel("document")).toThrow("activation has ended");
 });
 
+it("opens an owned panel from a single exact-conversation target", () => {
+  const navigate = vi.fn();
+  const context = {
+    basePath: "",
+    navigate,
+    gateway: { snapshot: { sessionKey: "agent:main:main", hello: null }, setSessionKey: vi.fn() },
+    agents: { state: { agentsList: null } },
+    agentSelection: { state: { selectedId: "main" }, set: vi.fn() },
+    sessions: { state: { result: null } },
+  } as unknown as ApplicationContext;
+  const { host, abort, owner } = createHost(context);
+  owner.contributions.panels.set("android", {
+    value: { id: "android", label: "Android", mount: () => undefined },
+    signal: abort.signal,
+  });
+  const listener = vi.fn();
+  window.addEventListener(PLUGIN_PANEL_TOGGLE_EVENT, listener);
+  onTestFinished(() => {
+    window.removeEventListener(PLUGIN_PANEL_TOGGLE_EVENT, listener);
+    abort.abort();
+  });
+  const sessionKey = "agent:writer:android-turn";
+  expect(() =>
+    host.ui.openPanel({ id: "other-plugin-panel", sessionKey, agentId: "writer" }),
+  ).toThrow("own registered panel");
+  expect(navigate).not.toHaveBeenCalled();
+
+  host.ui.openPanel({ id: "android", sessionKey, agentId: "writer" });
+  expect(navigate).toHaveBeenCalledWith("chat", chatPath("/chat/writer/android-turn"));
+  expect(listener).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      detail: {
+        pluginId: "review",
+        panelId: "android",
+        sessionKey,
+        agentId: "writer",
+        open: true,
+      },
+    }),
+  );
+  expect(takeSessionPanelToggle("plugin:review/android", sessionKey, "writer")).not.toBeNull();
+  abort.abort();
+  expect(() => host.ui.openPanel({ id: "android", sessionKey, agentId: "writer" })).toThrow(
+    "activation has ended",
+  );
+});
+
 it("adapts dock operations, publishes snapshots, and retires activation and view handles", () => {
   const dock = new AssistantDock();
   let session: { key: string; activation: object } | null = null;

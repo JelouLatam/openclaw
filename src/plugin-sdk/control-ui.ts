@@ -195,6 +195,11 @@ export type ControlUiPanel = {
   mount: ControlUiView<BoardGetParams>;
 };
 
+/** Opens an owned session panel for this exact conversation. */
+export type ControlUiPanelTarget = BoardGetParams & {
+  id: string;
+};
+
 export type ControlUiAction = {
   id: string;
   label: string;
@@ -330,8 +335,14 @@ export type ControlUiHost = {
     /** Whether this plugin's navigation ID is in the saved sidebar entries. */
     isNavigationPinned: (id: string) => boolean;
     registerPanel: (panel: ControlUiPanel) => ControlUiDisposer;
-    /** Open an owned registered panel beside the supplied or currently selected session. */
-    openPanel: (id: string, session?: BoardGetParams) => void;
+    /**
+     * Open an owned registered panel beside the supplied or currently selected session.
+     * The single-target form names the exact conversation: `openPanel({ id, sessionKey, agentId })`.
+     */
+    openPanel: {
+      (id: string, session?: BoardGetParams): void;
+      (target: ControlUiPanelTarget): void;
+    };
     registerAction: (action: ControlUiAction) => ControlUiDisposer;
     registerAccessory: (accessory: ControlUiAccessory) => ControlUiDisposer;
     registerWidget: (widget: ControlUiWidget) => ControlUiDisposer;

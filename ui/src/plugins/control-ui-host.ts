@@ -1,9 +1,11 @@
+import type { BoardGetParams } from "@openclaw/gateway-protocol";
 import { asOptionalRecord } from "@openclaw/normalization-core/record-coerce";
 import type {
   ControlUiDisposer,
   ControlUiHost,
   ControlUiPageNavigationOptions,
   ControlUiPageTarget,
+  ControlUiPanelTarget,
 } from "../../../src/plugin-sdk/control-ui.js";
 import { isPluginInlineViewVersion } from "../../../src/shared/plugin-inline-view.js";
 import { serializeSidebarEntry } from "../app-navigation.ts";
@@ -25,6 +27,18 @@ import {
 import { createControlUiComponents } from "./control-ui-components.ts";
 import { createPluginRecoveryStorage } from "./control-ui-recovery-storage.ts";
 import type { ControlUiPluginOwner, ControlUiPluginRuntime } from "./control-ui-runtime.ts";
+
+/** Accept both the positional form and the single-target form Jelou plugins use. */
+function resolvePanelTarget(
+  idOrTarget: string | ControlUiPanelTarget,
+  session?: BoardGetParams,
+): { id: string; session?: BoardGetParams } {
+  if (typeof idOrTarget === "string") {
+    return { id: idOrTarget, session };
+  }
+  const { id, ...target } = idOrTarget;
+  return { id, session: target };
+}
 
 export function createControlUiPluginHost(
   getContext: () => ApplicationContext,
@@ -339,7 +353,8 @@ export function createControlUiPluginHost(
         );
       },
       registerPanel: (value) => runtime.register(owner, "panels", value),
-      openPanel(id, session) {
+      openPanel(idOrTarget: string | ControlUiPanelTarget, targetSession?: BoardGetParams) {
+        const { id, session } = resolvePanelTarget(idOrTarget, targetSession);
         const context = current();
         if (!owner.contributions.panels.has(id)) {
           throw new Error("A plugin can open only its own registered panel.");
