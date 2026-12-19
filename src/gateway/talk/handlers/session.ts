@@ -25,6 +25,7 @@ import { resolveConfiguredRealtimeVoiceProviderAsync } from "../../../talk/provi
 import { captureGatewayOperatorRunAuthority } from "../../operator-run-authority.js";
 import { ADMIN_SCOPE, hasGatewayAdminScope } from "../../operator-scopes.js";
 import { resolveSandboxedSessionCreation } from "../../operator-session-run.js";
+import { gatewayClientSenderFields } from "../../server-methods/gateway-client-identity.js";
 import { readGatewayRequestMutationAuthority } from "../../server-methods/session-mutation-guards.js";
 import type { GatewayRequestHandlers, RespondFn } from "../../server-methods/types.js";
 import { defineValidatedGatewayHandler } from "../../server-methods/validation.js";
@@ -351,6 +352,7 @@ export const talkSessionHandlers: GatewayRequestHandlers = {
               connId,
               cfg: runtimeConfig,
               consultAuthority: resolveTalkAgentConsultAuthority(client?.connect?.scopes, client),
+              ...gatewayClientSenderFields(client),
               provider: resolution.provider,
               providerConfig,
               controlSource,

@@ -662,6 +662,7 @@ export function createTalkRealtimeRelaySession(
     forcedTerminalProviderResults: new Map(),
     toolResultEpoch: 0,
     ...(params.cfg ? { voiceConfig: params.cfg } : {}),
+    ...(params.sender ? { sender: params.sender } : {}),
     voiceSessionCreated: false,
     voiceTranscriptSeq: 0,
     voiceTranscriptQueue: VOICE_TRANSCRIPT_QUEUE_POLICY.createQueue(),

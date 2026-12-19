@@ -41,6 +41,7 @@ import {
 } from "../../../talk/provider-internal.js";
 import { resolveConfiguredRealtimeVoiceProviderAsync } from "../../../talk/provider-resolver.js";
 import { resolveSandboxedSessionCreation } from "../../operator-session-run.js";
+import { gatewayClientSenderFields } from "../../server-methods/gateway-client-identity.js";
 import { readGatewayRequestMutationAuthority } from "../../server-methods/session-mutation-guards.js";
 import type { GatewayRequestHandler } from "../../server-methods/types.js";
 import { assertValidParams } from "../../server-methods/validation.js";
@@ -344,6 +345,7 @@ export const createTalkClient: GatewayRequestHandler = async (request) => {
                     text,
                     providerOwned: controlSource === "delegation",
                     config: runtimeConfig,
+                    ...gatewayClientSenderFields(client),
                   },
                   context,
                   writer,

@@ -58,8 +58,8 @@ import {
   type ClientVoiceSessionMutationAuthority,
 } from "./client-voice-session-write.js";
 import type { VoiceSessionMutation } from "./client-voice-session-write.kernel.js";
+import { buildAttributedVoiceMessage } from "./voice-transcript-sender.js";
 import {
-  buildPersistedVoiceMessage,
   VoiceTranscriptOperationRegistry,
   normalizeVoiceTranscriptText,
   voiceTranscriptEventId,
@@ -308,6 +308,7 @@ function appendVoiceTranscript(
     providerOwned?: boolean;
     timestamp?: number;
     config?: OpenClawConfig;
+    sender?: Parameters<typeof buildAttributedVoiceMessage>[0]["sender"];
   },
   retainedWriter?: ClientVoiceSessionWriter,
 ): Promise<void> {
@@ -362,12 +363,13 @@ function appendVoiceTranscript(
               const messageOptions = {
                 ...(normalized.config ? { config: normalized.config } : {}),
                 eventId: voiceTranscriptEventId(normalized.voiceSessionId, normalized.entryId),
-                message: buildPersistedVoiceMessage({
+                message: buildAttributedVoiceMessage({
                   role: normalized.role,
                   text: normalized.text,
                   timestamp,
                   provider: record.provider ?? "realtime",
                   providerOwned: normalized.providerOwned,
+                  sender: normalized.sender,
                 }),
                 now: timestamp,
               };

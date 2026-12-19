@@ -315,6 +315,60 @@ it("shares the global fixed-store target while retaining the exact voice key", a
   });
 });
 
+it("attributes spoken user entries to the authenticated profile that sent them", async () => {
+  client = {
+    ...sharingPolicyClient({
+      user: client.authenticatedUserProfile!.profileId,
+      displayName: "Ada Lovelace",
+    }),
+    connId: client.connId,
+  };
+  const respond = await createClient({ sessionKey: voiceScope.sessionKey });
+  expectCreated(respond);
+  const { voiceSessionId } = respond.mock.calls[0]![1] as { voiceSessionId: string };
+  for (const [entryId, role] of [
+    ["1", "user"],
+    ["2", "assistant"],
+  ] as const) {
+    expectCreated(
+      await dispatch("talk.client.transcript", {
+        sessionKey: voiceScope.sessionKey,
+        voiceSessionId,
+        entryId,
+        role,
+        text: `${role} words`,
+        timestamp: 1,
+      }),
+      { ok: true },
+    );
+  }
+  const sessionId = loadSessionEntry(voiceScope)!.sessionId;
+  const events = readSessionTranscriptMessageEvents({ ...voiceScope, sessionId });
+  const profileId = client.authenticatedUserProfile!.profileId;
+  expect(events.at(-2)?.event).toHaveProperty("message.__openclaw", {
+    senderId: profileId,
+    senderName: "Ada Lovelace",
+    senderIdentity: { type: "profile", id: profileId },
+  });
+  expect(events.at(-1)?.event).not.toHaveProperty("message.__openclaw");
+});
+
+it("hands the authenticated speaker to the relay it creates", async () => {
+  const respond = await dispatch("talk.session.create", {
+    ...createParams,
+    transport: "gateway-relay",
+    capabilities: [],
+    sessionKey: voiceScope.sessionKey,
+  });
+  expect(respond).toHaveBeenCalledWith(true, expect.anything(), undefined);
+  const profileId = client.authenticatedUserProfile!.profileId;
+  expect(mocks.createRelay).toHaveBeenCalledWith(
+    expect.objectContaining({
+      sender: { id: profileId, identity: { type: "profile", id: profileId } },
+    }),
+  );
+});
+
 it.each([
   { name: "missing key", params: { voiceSessionId: "relay-call" } },
   { name: "missing voice id", params: { sessionKey: "main" } },

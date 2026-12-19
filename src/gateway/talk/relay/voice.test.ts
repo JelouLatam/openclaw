@@ -248,6 +248,20 @@ it("does not replay an append after an unknown worker outcome", async () => {
   expectWarning(session, "Transcript settlement is unknown");
 });
 
+it("attributes relayed speech to the speaker that created the relay", async () => {
+  const { session } = createRelaySession();
+  const sender = {
+    id: "profile-speaker",
+    name: "Grace Hopper",
+    identity: { type: "profile" as const, id: "profile-speaker" },
+  };
+  session.sender = sender;
+  expect(enqueue(session, "user", "relay hello")).toBe(true);
+  await session.voiceTranscriptQueue.flush();
+  await closeVoice(session);
+  expect(appendTranscript.mock.calls[0]?.[0]).toMatchObject({ role: "user", sender });
+});
+
 it("closes a voice created by a later accepted transcript after the first creation fails", async () => {
   const firstCreation = createDeferred<string>();
   createVoice.mockReturnValueOnce(firstCreation.promise);

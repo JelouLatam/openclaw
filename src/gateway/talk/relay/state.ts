@@ -5,6 +5,7 @@ import type { OpenClawConfig } from "../../../config/types.js";
 import type { RealtimeVoiceProviderPlugin } from "../../../plugins/types.js";
 import { captureSessionTarget } from "../../../sessions/session-controller.lifecycle.js";
 import { getRpcSourceForGateway } from "../../../sessions/session-controller.rpc-sources.js";
+import type { UserTurnInput } from "../../../sessions/user-turn-transcript.types.js";
 import type { BoundedSerialQueue } from "../../../shared/bounded-serial-queue.js";
 import type { RealtimeVoiceAgentControlResult } from "../../../talk/agent-run-control.js";
 import type {
@@ -311,6 +312,7 @@ export type RelaySession = {
   // Turn cancellation invalidates async acceptance callbacks from the prior turn.
   toolResultEpoch: number;
   voiceConfig?: OpenClawConfig;
+  sender?: UserTurnInput["sender"];
   voiceSessionSource?: ClientVoiceSessionSource;
   voiceSessionCreated: boolean;
   voiceSessionCreation?: Promise<boolean>;
@@ -331,6 +333,7 @@ export type CreateTalkRealtimeRelaySessionParams = {
   context: GatewayRequestContext;
   connId: string;
   cfg?: OpenClawConfig;
+  sender?: UserTurnInput["sender"];
   consultAuthority?: TalkAgentConsultAuthority;
   runAuthority?: TalkClientRunAuthority;
   provider: RealtimeVoiceProviderPlugin;

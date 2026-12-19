@@ -158,6 +158,7 @@ export function enqueueRelayVoiceTranscript(
                   text: normalizedText,
                   ...(session.capabilities?.handlesAgentConsult ? { providerOwned: true } : {}),
                   config: session.voiceConfig ?? session.context.getRuntimeConfig(),
+                  ...(session.sender ? { sender: session.sender } : {}),
                 },
                 session.context,
                 writer,

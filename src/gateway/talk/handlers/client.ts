@@ -58,7 +58,10 @@ import {
 } from "../../operator-run-authority.js";
 import { resolveSandboxedSessionCreation } from "../../operator-session-run.js";
 import { handleTrustedInternalChatSend } from "../../server-methods/chat-send-handler.js";
-import { gatewayClientSessionCreator } from "../../server-methods/gateway-client-identity.js";
+import {
+  gatewayClientSenderFields,
+  gatewayClientSessionCreator,
+} from "../../server-methods/gateway-client-identity.js";
 import { readGatewayRequestMutationAuthority } from "../../server-methods/session-mutation-guards.js";
 import type {
   GatewayRequestHandlers,
@@ -578,7 +581,7 @@ export const talkClientHandlers: GatewayRequestHandlers = {
   "talk.client.transcript": defineValidatedGatewayHandler(
     "talk.client.transcript",
     validateTalkClientTranscriptParams,
-    async ({ params, respond, context, sessionMutationAuthorization }) => {
+    async ({ params, respond, context, client, sessionMutationAuthorization }) => {
       const config = context.getRuntimeConfig();
       const target =
         sessionMutationAuthorization?.talkSessionTarget ??
@@ -595,6 +598,7 @@ export const talkClientHandlers: GatewayRequestHandlers = {
           text: params.text,
           ...(params.timestamp !== undefined ? { timestamp: params.timestamp } : {}),
           config,
+          ...gatewayClientSenderFields(client),
         },
         context,
       );
