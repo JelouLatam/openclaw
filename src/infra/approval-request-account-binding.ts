@@ -270,6 +270,37 @@ export function doesApprovalRequestSelectChannelAccountFromDelivery(
   return eligibleAccountIds.length === 1 && eligibleAccountIds[0] === accountId;
 }
 
+/** Reads a session entry by key through its owner or its agent's configured store, if present. */
+export async function readApprovalSessionEntryAsync(params: {
+  cfg: OpenClawConfig;
+  sessionKey?: string | null;
+  agentId?: string | null;
+  projection?: "list";
+}): Promise<{ sessionKey: string; entry: SessionEntry } | null> {
+  const sessionKey = normalizeOptionalString(params.sessionKey);
+  if (!sessionKey) {
+    return null;
+  }
+  const agentId = parseAgentSessionKey(sessionKey)?.agentId ?? params.agentId ?? "main";
+  const storePath = resolveSessionStorePathCore(params.cfg.session?.store, { agentId });
+  const memory = captureSessionActorStorageOwner(
+    { sessionKey, agentId, storePath },
+    { assertCurrent() {}, authorize() {} },
+  );
+  const entry = memory
+    ? memory.binding?.actor.target.sessionKey === sessionKey
+      ? memory.binding.actor.snapshot(memory.authority)?.entry
+      : memory.owner?.readSession(sessionKey, memory.authority)?.entry
+    : await readSessionEntryReadOnlyInWorker({
+        agentId,
+        storePath,
+        sessionKey,
+        ...(params.projection ? { projection: params.projection } : {}),
+        hydrateSkillPromptRefs: false,
+      });
+  return entry ? { sessionKey, entry } : null;
+}
+
 /** Reads one current routing snapshot through the session owner; supplied facts are reused. */
 export async function resolveApprovalRequestSessionDeliveryAsync(
   params: ApprovalRequestSessionParams,
@@ -277,32 +308,13 @@ export async function resolveApprovalRequestSessionDeliveryAsync(
   if (params.sessionDelivery !== undefined) {
     return params.sessionDelivery;
   }
-  const sessionKey = normalizeOptionalString(params.request.request.sessionKey);
-  if (!sessionKey) {
-    return null;
-  }
-  const agentId =
-    parseAgentSessionKey(sessionKey)?.agentId ?? params.request.request.agentId ?? "main";
-  const storePath = resolveSessionStorePathCore(params.cfg.session?.store, { agentId });
-  const memory = captureSessionActorStorageOwner(
-    { sessionKey, agentId, storePath },
-    { assertCurrent() {}, authorize() {} },
-  );
-  if (memory) {
-    const entry =
-      memory.binding?.actor.target.sessionKey === sessionKey
-        ? memory.binding.actor.snapshot(memory.authority)?.entry
-        : memory.owner?.readSession(sessionKey, memory.authority)?.entry;
-    return approvalRequestSessionDelivery(entry);
-  }
-  const entry = await readSessionEntryReadOnlyInWorker({
-    agentId,
-    storePath,
-    sessionKey,
+  const loaded = await readApprovalSessionEntryAsync({
+    cfg: params.cfg,
+    sessionKey: params.request.request.sessionKey,
+    agentId: params.request.request.agentId,
     projection: "list",
-    hydrateSkillPromptRefs: false,
   });
-  return approvalRequestSessionDelivery(entry);
+  return approvalRequestSessionDelivery(loaded?.entry);
 }
 
 function warnLegacyApprovalRouting(name: string): void {

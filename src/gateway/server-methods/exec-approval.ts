@@ -9,6 +9,7 @@ import {
   validateExecApprovalResolveParams,
 } from "../../../packages/gateway-protocol/src/index.js";
 import { resolveExecCommandHighlighting } from "../../config/exec-command-highlighting.js";
+import { resolveApprovalLineageTurnSource } from "../../infra/approval-lineage-turn-source.js";
 import { sanitizeApprovalScope, type ApprovalScope } from "../../infra/approval-scope.js";
 import { resolveCommandAnalysisSummaryForDisplay } from "../../infra/command-analysis/explain.js";
 import { lookupCronRunExecSource } from "../../infra/cron-run-exec-source.js";
@@ -349,6 +350,16 @@ export function createExecApprovalHandlers(
               })
             : null,
         };
+        const lineageTurnSource = await resolveApprovalLineageTurnSource({
+          cfg: runtimeConfig,
+          sessionKey: request.sessionKey,
+          agentId: request.agentId,
+          turnSourceChannel: request.turnSourceChannel,
+          reviewerDeviceIds: p.approvalReviewerDeviceIds,
+        });
+        if (lineageTurnSource) {
+          Object.assign(request, lineageTurnSource);
+        }
         let record: ReturnType<typeof manager.create>;
         try {
           record = manager.create(request, timeoutMs, explicitId);
