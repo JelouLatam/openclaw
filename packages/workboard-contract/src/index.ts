@@ -472,6 +472,20 @@ export type WorkboardCard = {
   completedAt?: number;
   events?: WorkboardEvent[];
   metadata?: WorkboardMetadata;
+  /** Present only on summary reads, which omit notes, events and history records. */
+  summary?: WorkboardCardSummary;
+};
+
+export type WorkboardCardSummary = {
+  hasNotes: boolean;
+  comments: number;
+  attempts: number;
+  failedAttempts: number;
+  proof: number;
+  workerLogs: number;
+  notifications: number;
+  events: number;
+  sessionKeys: string[];
 };
 
 export type WorkboardCardCursor = {

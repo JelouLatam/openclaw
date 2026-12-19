@@ -181,7 +181,7 @@ describe("workboard gateway methods", () => {
     const { methods, invoke, store } = createGateway();
     for (const [scope, names] of Object.entries({
       "operator.read":
-        "cards.list cards.diagnostics cards.export cards.runs cards.attachments.get notifications.list notifications.events",
+        "cards.list cards.get cards.diagnostics cards.export cards.runs cards.attachments.get notifications.list notifications.events",
       "operator.write":
         "cards.diagnostics.refresh cards.create cards.attachments.add boards.upsert notifications.advance",
     })) {

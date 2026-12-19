@@ -19,6 +19,11 @@ import {
 import { z } from "zod";
 import type { OpenClawPluginApi } from "../api.js";
 import { redactClaimToken, redactDispatchResult } from "./card-redaction.js";
+import {
+  readWorkboardListView,
+  summarizeWorkboardCard,
+  withoutUnreferencedArchivedCards,
+} from "./card-summary.js";
 import { dispatchAndStartWorkboardCards } from "./dispatcher.js";
 import type { WorkboardSessionsBoardService } from "./sessions-board.js";
 import { resolveWorkboardSqliteWorkerModuleUrl } from "./sqlite-store-paths.js";
@@ -442,16 +447,39 @@ export function registerWorkboardGatewayMethods(params: {
 
   register("workboard.cards.list", READ_SCOPE, async ({ params: input }) => {
     const { sessionKey, after } = cardsListFilterSchema.parse(input);
+    const view = readWorkboardListView(input.view);
     const result = await store.listCards(input.boardId, sessionKey, after);
     const since = input.sinceRevision;
-    return after === undefined &&
+    if (
+      after === undefined &&
       isRecord(since) &&
       since.epoch === result.revision.epoch &&
       since.revision === result.revision.revision &&
       since.boardId === result.revision.boardId &&
       since.sessionKey === result.revision.sessionKey
-      ? { unchanged: true, revision: result.revision }
-      : result;
+    ) {
+      return { unchanged: true, revision: result.revision };
+    }
+    if (view !== "summary") {
+      return result;
+    }
+    // Summary cards are derived per response, so the shared full page stays untouched.
+    return {
+      ...result,
+      cards: (input.includeArchived === true
+        ? result.cards
+        : withoutUnreferencedArchivedCards(result.cards)
+      ).map(summarizeWorkboardCard),
+    };
+  });
+  register("workboard.cards.get", READ_SCOPE, async ({ params: input }) => {
+    const view = readWorkboardListView(input.view);
+    const card = await store.get(readId(input));
+    if (!card) {
+      return { card: null };
+    }
+    const redacted = redactClaimToken(card);
+    return { card: view === "summary" ? summarizeWorkboardCard(redacted) : redacted };
   });
   for (const method of ["create", "captureSession"] as const) {
     register(`workboard.cards.${method}`, WRITE_SCOPE, async (request) => {

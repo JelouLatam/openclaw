@@ -121,6 +121,13 @@ The first page returns `revision`; repeat the same query with
 `sinceRevision` does not apply to continuation pages. CLI lists follow all pages
 automatically; full-population reads remain available to explicit tool and
 internal export workflows.
+`workboard.cards.list` returns full cards by default. Pass `view: "summary"` to get
+cards without notes, events, comments, attempts, proof, worker logs, notification
+history and bulky automation fields; each summary card carries a `summary` object
+with those records' counts and linked session keys. Summary pages leave out archived
+cards unless `includeArchived: true` is set or a card on the same page links to them.
+`workboard.cards.get` reads one card by `id` (full, or `view: "summary"`) and answers
+`card: null` when no card has that id.
 The revision includes the store epoch and, for scoped queries, the normalized
 `boardId` and requested `sessionKey`. The optional `sessionKey` filter takes a
 nonempty canonical session key and selects cards linked directly, through their
@@ -843,7 +850,7 @@ read/write scopes as boards:
 
 | Scope            | Methods                                                                                                                                                                                                                                                                                                                                                                                                 |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `operator.read`  | `cards.list`, `cards.export`, `cards.diagnostics`, attachment list/get, notification event reads, `boards.list`, `cards.stats`, `cards.runs`                                                                                                                                                                                                                                                            |
+| `operator.read`  | `cards.list`, `cards.get`, `cards.export`, `cards.diagnostics`, attachment list/get, notification event reads, `boards.list`, `cards.stats`, `cards.runs`                                                                                                                                                                                                                                               |
 | `operator.read`  | `sessionsBoard.read`                                                                                                                                                                                                                                                                                                                                                                                    |
 | `operator.write` | `cards.diagnostics.refresh`, create/captureSession/update/move/delete/comment/link/linkDependency/proof/artifact, attachment add/delete, worker log, protocol violation, claim/heartbeat/release/promote/reassign/reclaim/complete/block/unblock/start, `cards.dispatch`, `cards.bulk`, archive, `boards.upsert`/`archive`/`delete`, `cards.specify`/`decompose`, notification subscribe/delete/advance |
 | `operator.write` | `sessionsBoard.update`, `sessionsBoard.move`                                                                                                                                                                                                                                                                                                                                                            |
