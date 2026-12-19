@@ -72,7 +72,10 @@ import type { NewSessionComposerOptions } from "./composer-options.ts";
 import { createComposerPlaceholder } from "./composer-placeholder.ts";
 import { NewSessionComposerTextareaContext } from "./composer-textarea-context.ts";
 import type { NewSessionComposerTextarea } from "./composer-textarea.ts";
-import { resolveNewSessionMentionDirectory } from "./mention-directory.ts";
+import {
+  resolveNewSessionMentionAgents,
+  resolveNewSessionMentionDirectory,
+} from "./mention-directory.ts";
 import { NewSessionModelControlView } from "./model-control-view.tsx";
 
 registerNewSessionSetupEnglish();
@@ -95,6 +98,7 @@ function prepareComposer(options: NewSessionComposerOptions, textarea: NewSessio
   const gateway = context?.gateway;
   const commandClient = options.nativeTerminal ? null : (gateway?.snapshot.client ?? null);
   const mentionDirectory = resolveNewSessionMentionDirectory(options);
+  const mentionAgents = resolveNewSessionMentionAgents(options);
   const { skillMenu, slashMenu, mentionMenu, emojiMenu } = textarea;
   const skillMenuState = skillMenu.state;
   const slashMenuState = slashMenu.state;
@@ -275,6 +279,7 @@ function prepareComposer(options: NewSessionComposerOptions, textarea: NewSessio
     attachmentDropHandlers,
     commandClient,
     mentionDirectory: composerLocked ? undefined : mentionDirectory,
+    mentionAgents: composerLocked ? undefined : mentionAgents,
     composerLocked,
     visibleMessage,
     messagePlaceholder,
@@ -479,11 +484,13 @@ export function NewSessionComposer(props: {
         options().draftOwnerKey,
         options().commandProjectId,
         frame().mentionDirectory,
+        frame().mentionAgents,
         frame().composerLocked || options().nativeTerminal || textarea.composing,
       ] as const,
-    ([client, agentId, draftOwnerKey, commandProjectId, directory, locked]) => {
+    ([client, agentId, draftOwnerKey, commandProjectId, directory, agents, locked]) => {
       textarea.syncSkillCommandOwner(client, { agentId, draftOwnerKey, commandProjectId });
       textarea.mentionMenu.syncDirectory(directory);
+      textarea.mentionMenu.syncAgents(agents);
       if (locked) {
         textarea.emojiMenu.close();
       }

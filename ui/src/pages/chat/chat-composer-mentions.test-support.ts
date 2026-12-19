@@ -1,6 +1,7 @@
 import type { UsersMentionableResult } from "@openclaw/gateway-protocol";
 import { expect, onTestFinished, vi } from "vitest";
 import { createDeferred } from "../../../../test/helpers/promise.js";
+import type { GatewayAgentRow } from "../../api/types.ts";
 import type { HumanMention } from "../../lib/chat/chat-types.ts";
 import { updateHumanMentions } from "../../lib/chat/human-mentions.ts";
 import {
@@ -50,6 +51,7 @@ export function composerFixture(
   initial = "",
   initialMentions: readonly HumanMention[] = [],
   submitDisabledReason?: string,
+  agents?: readonly GatewayAgentRow[],
 ) {
   vi.useFakeTimers();
   onTestFinished(installChatComposerPickerDismissal(document));
@@ -73,6 +75,14 @@ export function composerFixture(
     ),
     selfUser: { id: "sender-one", identity: { type: "profile", id: "sender-one" } },
   });
+  if (agents) {
+    (context.agents.state as { agentsList: unknown }).agentsList = {
+      defaultId: "main",
+      mainKey: "main",
+      scope: "per-sender",
+      agents,
+    };
+  }
   const attachmentDraft = new NewSessionAttachmentDraft(renderCurrent, () => {});
   const modelControl = new NewSessionModelControl(renderCurrent);
   onTestFinished(() => {
@@ -122,6 +132,7 @@ export function composerFixture(
         mentionDirectory: unsupported
           ? undefined
           : { client, ownerKey, params: { sessionKey: "agent:main:chat" } },
+        mentionAgents: agents ? { agents, currentAgentId: "main" } : undefined,
         mentionsUnsupported: unsupported,
         onDraftChange: onInput,
         onSlashCommand: slashCommand,
@@ -184,6 +195,7 @@ export function composerFixture(
   return {
     container,
     request,
+    textarea: () => container.querySelector<HTMLTextAreaElement>("textarea")!,
     defer: () => {
       const response = createDeferred<UsersMentionableResult>();
       request.mockReturnValueOnce(response.promise);
@@ -222,6 +234,8 @@ export function composerFixture(
     },
     setUnsupported: () => {
       unsupported = true;
+      // A draft without a signed-in profile has no people directory.
+      (context.gateway.snapshot as { selfUser?: unknown }).selfUser = undefined;
       renderCurrent();
     },
   };

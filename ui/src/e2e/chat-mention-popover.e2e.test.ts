@@ -15,10 +15,15 @@ const presenceUsers = [
   },
 ];
 type MentionUser = { profileId: string; displayName: string; online: boolean; avatarUrl?: string };
-async function openComposer(page: Page, route: string, users: MentionUser[]) {
+async function openComposer(
+  page: Page,
+  route: string,
+  users: MentionUser[],
+  methodResponses: Record<string, unknown> = {},
+) {
   const gateway = await installMockGateway(page, {
     presenceUsers,
-    methodResponses: { "users.mentionable": { users, truncated: false } },
+    methodResponses: { "users.mentionable": { users, truncated: false }, ...methodResponses },
   });
   await page.goto(
     route === "new"
@@ -171,6 +176,48 @@ suite.define(() => {
         const mention = input.locator(".chat-composer-mention");
         expect(await mention.textContent()).toContain(lastPerson.displayName);
         expect(await mention.getAttribute("data-profile-id")).toBe(lastPerson.profileId);
+      }),
+  );
+
+  it.each(["chat", "new"])(
+    "offers the other agents above people in %s and inserts plain @id text",
+    (route) =>
+      suite.withPage({ viewport: { width: 1440, height: 900 } }, async ({ page }) => {
+        const robin = {
+          profileId: "00000001-1111-4111-8111-000000000101",
+          displayName: "Robin",
+          online: true,
+        };
+        const { gateway, input, rawValue } = await openComposer(page, route, [robin], {
+          "agents.list": {
+            defaultId: "main",
+            mainKey: "main",
+            scope: "per-sender",
+            agents: [
+              { id: "main", name: "Main" },
+              { id: "research", name: "Research" },
+              { id: "writer", name: "Release Writer" },
+            ],
+          },
+        });
+        await input.pressSequentially("Ask @");
+        await gateway.waitForRequest("users.mentionable");
+        const menu = page.getByRole("listbox", { name: "Mention an agent or person" });
+        const options = menu.getByRole("option");
+        await e2e.pollCount(options).toBe(3);
+        expect(await options.allTextContents()).toEqual([
+          expect.stringContaining("Research"),
+          expect.stringContaining("Release Writer"),
+          expect.stringContaining("Robin"),
+        ]);
+        expect(await menu.textContent()).not.toContain("@main");
+
+        await input.pressSequentially("wr");
+        await expect.poll(() => options.first().textContent()).toContain("@writer");
+        await input.press("Enter");
+        await e2e.pollValue(rawValue).toBe("Ask @writer ");
+        await e2e.pollCount(menu).toBe(0);
+        expect(await input.locator(".chat-composer-mention").count()).toBe(0);
       }),
   );
 });

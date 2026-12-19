@@ -51,11 +51,11 @@ export function createHumanMentionEngine(owner: MentionEngineOwner) {
   const requests = new Map<string, Promise<UsersMentionableResult>>();
 
   function showResults(draft: MentionMenuState, result: UsersMentionableResult) {
-    draft.index = Math.max(
-      0,
-      result.users.findIndex((user) => user.profileId === draft.selectedProfileId),
-    );
-    draft.selectedProfileId = result.users[draft.index]?.profileId;
+    // Agent rows come first; an agent selection survives the people result.
+    const offset = draft.agents.matches.length;
+    const selected = result.users.findIndex((user) => user.profileId === draft.selectedProfileId);
+    draft.index = selected >= 0 ? offset + selected : draft.index < offset ? draft.index : 0;
+    draft.selectedProfileId = result.users[draft.index - offset]?.profileId;
     draft.search = { kind: "ready", result };
   }
 

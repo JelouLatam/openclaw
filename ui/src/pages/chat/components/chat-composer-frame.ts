@@ -175,6 +175,9 @@ export function createChatComposerContext(
   const mentionsUnsupported = props.mentionsUnsupported || goalComposer.active;
   const mentionDirectory =
     props.connected && canCompose && !mentionsUnsupported ? props.mentionDirectory : undefined;
+  // Agent mentions are plain text: no recipient, profile, or incognito restriction applies.
+  const mentionAgents =
+    props.connected && canCompose && !goalComposer.active ? props.mentionAgents : undefined;
   const getMentions = () => props.getMentions?.() ?? props.mentions ?? [];
   const mentionError =
     getMentions().length > 0 && (mentionsUnsupported || visibleDraft.trimStart().startsWith("/"))
@@ -674,6 +677,7 @@ export function createChatComposerContext(
     menus,
     mentionMenuHost,
     mentionDirectory,
+    mentionAgents,
     emojiEnabled,
     mentionError,
     skillMenuHost,

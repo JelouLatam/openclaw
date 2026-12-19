@@ -136,9 +136,8 @@ export class ChatPaneRuntime extends ChatPaneLayoutRender {
     this.composerCapabilities?.synchronize(state, currentAgentId);
     const catalogKey = parseCatalogSessionKey(state.sessionKey);
     const catalog = catalogKey !== null;
-    const selectedAgent = this.context.agents.state.agentsList?.agents.find(
-      (agent) => agent.id === currentAgentId,
-    );
+    const agentsList = this.context.agents.state.agentsList;
+    const selectedAgent = agentsList?.agents.find((agent) => agent.id === currentAgentId);
     const agentDefaultModel = selectedAgent?.model?.primary;
     const { modelSetupRequired, modelUnavailableBanner, requiredReason } = resolveChatModelSetup({
       activeSession: selectedSession,
@@ -492,6 +491,8 @@ export class ChatPaneRuntime extends ChatPaneLayoutRender {
               params: { sessionKey: state.sessionKey, agentId: currentAgentId },
             }
           : undefined,
+      mentionAgents:
+        agentsList && !catalogKey ? { agents: agentsList.agents, currentAgentId } : undefined,
       modelCatalog: state.chatModelCatalog,
       modelSwitching: Boolean(state.chatModelSwitchPromises[state.sessionKey]),
       queue: state.chatQueue,

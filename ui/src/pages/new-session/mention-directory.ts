@@ -1,4 +1,5 @@
 import type { ApplicationContext } from "../../app/context.ts";
+import type { AgentMentionRoster } from "../../lib/chat/agent-mentions.ts";
 import { readSessionMethodAccess } from "../../lib/session-method-access.ts";
 import type { HumanMentionDirectory } from "../chat/components/chat-composer-mention-menu-state.ts";
 import type { NewSessionVisibility } from "./create-params.ts";
@@ -42,4 +43,24 @@ export function resolveNewSessionMentionDirectory(options: {
       ...(options.visibility === "draft" ? { visibility: "draft" as const } : {}),
     },
   };
+}
+
+/** Agent mentions are plain `@id` text, so they need only a connected Gateway and its roster. */
+export function resolveNewSessionMentionAgents(options: {
+  context: ApplicationContext | undefined;
+  agentId: string;
+  isCatalogTarget?: boolean;
+  nativeTerminal?: boolean;
+}): AgentMentionRoster | undefined {
+  const gateway = options.context?.gateway;
+  if (
+    options.nativeTerminal ||
+    options.isCatalogTarget ||
+    !gateway?.snapshot.client ||
+    gateway.snapshot.phase !== "connected"
+  ) {
+    return undefined;
+  }
+  const agentsList = options.context?.agents.state.agentsList;
+  return agentsList ? { agents: agentsList.agents, currentAgentId: options.agentId } : undefined;
 }

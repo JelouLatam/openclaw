@@ -28,7 +28,7 @@ export function composerContext(
       connectionRevision: 0,
       subscribe: () => () => {},
     },
-    agents: { subscribe: () => () => {} },
+    agents: { state: { agentsList: null }, subscribe: () => () => {} },
     config: { current: {}, subscribe: () => () => {} },
     sessions: { state: { result: null }, subscribe: () => () => {} },
     theme: {

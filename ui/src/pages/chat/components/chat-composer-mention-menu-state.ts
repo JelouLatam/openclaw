@@ -3,7 +3,16 @@ import { createStore } from "solid-js";
 import { findMarkdownCodeRegions } from "../../../../../packages/markdown-core/src/markdown-code-regions.js";
 import type { GatewayBrowserClient } from "../../../api/gateway.ts";
 import { handleComposerMenuKeydown } from "../../../components/composer-menu.ts";
+import {
+  NO_AGENT_MENTIONS,
+  rankAgentMentions,
+  type AgentMentionMatch,
+  type AgentMentionRanking,
+  type AgentMentionRoster,
+} from "../../../lib/chat/agent-mentions.ts";
 import type { HumanMention } from "../../../lib/chat/chat-types.ts";
+import { updateHumanMentions } from "../../../lib/chat/human-mentions.ts";
+import { focusComposerInput, selectComposerInput } from "../../../lib/composer-input.ts";
 import { createIdleImport } from "../../../lib/idle-import.ts";
 import { paneDomId } from "./chat-composer-dom.ts";
 
@@ -80,18 +89,25 @@ export type MentionIntent = "input" | "trigger" | "selection";
 export type MentionMenuState = {
   target: MentionTarget | null;
   search: MentionSearch | null;
+  /** Agent rows precede people; `index` counts them first. */
+  agents: AgentMentionRanking;
   index: number;
   selectedProfileId: string | undefined;
 };
 
-/** One bounded suggestion lifecycle shared by existing- and new-session composers. */
+/**
+ * One bounded suggestion lifecycle shared by existing- and new-session composers.
+ * Agents rank locally above the people directory; choosing one inserts plain `@id` text.
+ */
 export function createHumanMentionMenu(onOpenChange?: (nextOpen: boolean) => void) {
   let directory: HumanMentionDirectory | undefined;
+  let agentRoster: AgentMentionRoster | undefined;
   let generation = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const [state, setState] = createStore<MentionMenuState>({
     target: null,
     search: null,
+    agents: NO_AGENT_MENTIONS,
     index: 0,
     selectedProfileId: undefined,
   });
@@ -150,6 +166,23 @@ export function createHumanMentionMenu(onOpenChange?: (nextOpen: boolean) => voi
     directory = next ? { ...next } : undefined;
   }
 
+  function syncAgents(roster: AgentMentionRoster | undefined) {
+    if (
+      agentRoster?.agents === roster?.agents &&
+      agentRoster?.currentAgentId === roster?.currentAgentId
+    ) {
+      return;
+    }
+    agentRoster = roster;
+    setState((draft) => {
+      if (draft.target) {
+        draft.index = 0;
+        draft.selectedProfileId = undefined;
+        draft.agents = rankAgentMentions(roster, draft.target.query);
+      }
+    });
+  }
+
   function cancelSearch() {
     generation += 1;
     clearTimeout(timer);
@@ -160,7 +193,13 @@ export function createHumanMentionMenu(onOpenChange?: (nextOpen: boolean) => voi
     const wasOpen = draft.target !== null;
     cancelSearch();
     latestInput = undefined;
-    Object.assign(draft, { target: null, search: null, index: 0, selectedProfileId: undefined });
+    Object.assign(draft, {
+      target: null,
+      search: null,
+      agents: NO_AGENT_MENTIONS,
+      index: 0,
+      selectedProfileId: undefined,
+    });
     if (wasOpen) {
       onOpenChange?.(false);
     }
@@ -169,6 +208,7 @@ export function createHumanMentionMenu(onOpenChange?: (nextOpen: boolean) => voi
   function dispose() {
     cancelSearch();
     directory = undefined;
+    agentRoster = undefined;
     latestInput = undefined;
     engineImport.dispose();
     engine?.clear();
@@ -182,7 +222,7 @@ export function createHumanMentionMenu(onOpenChange?: (nextOpen: boolean) => voi
   ) {
     latestInput = input;
     const { value, selectionStart: caret, selectionEnd } = input;
-    const target = directory ? findMentionTarget(value, caret) : null;
+    const target = directory || agentRoster ? findMentionTarget(value, caret) : null;
     // Only typing may extend a full-name query. Moving into untouched prose or
     // another @ must retire the current invocation, not start a different search.
     const previous = draft.target;
@@ -206,7 +246,17 @@ export function createHumanMentionMenu(onOpenChange?: (nextOpen: boolean) => voi
     }
     draft.target = target;
     if (previous?.start !== target.start || previous.query !== target.query) {
-      searchPeople(draft);
+      const previousOffset = draft.agents.matches.length;
+      draft.agents = rankAgentMentions(agentRoster, target.query);
+      draft.index =
+        draft.selectedProfileId !== undefined && draft.index >= previousOffset
+          ? draft.agents.matches.length + draft.index - previousOffset
+          : 0;
+      if (directory) {
+        searchPeople(draft);
+      } else {
+        draft.search = null;
+      }
     }
     if (!previous) {
       onOpenChange?.(true);
@@ -260,27 +310,95 @@ export function createHumanMentionMenu(onOpenChange?: (nextOpen: boolean) => voi
     );
   }
 
+  function isOpen(draft: MentionMenuState) {
+    return draft.target !== null && (directory !== undefined || draft.agents.matches.length > 0);
+  }
+
+  function activeOptionId(draft: MentionMenuState, paneId: string) {
+    const offset = draft.agents.matches.length;
+    if (draft.index < offset) {
+      return paneDomId(paneId, `mention-agent-option-${draft.index}`);
+    }
+    return draft.search?.kind === "ready" && draft.search.result.users[draft.index - offset]
+      ? paneDomId(paneId, `mention-option-${draft.index - offset}`)
+      : null;
+  }
+
+  /** Only a person becomes a recipient; an agent mention stays plain text. */
+  function selectAgent(
+    draft: MentionMenuState,
+    match: AgentMentionMatch,
+    host: HumanMentionMenuHost,
+  ) {
+    const textarea = host.getTextarea();
+    const current = textarea?.value ?? host.getDraft();
+    update(
+      draft,
+      textarea ?? { value: current, selectionStart: current.length, selectionEnd: current.length },
+    );
+    const target = draft.target;
+    if (!target) {
+      return;
+    }
+    const replacement = `@${match.agent.id} `;
+    const next = `${current.slice(0, target.start)}${replacement}${current.slice(target.end)}`;
+    const mentions = updateHumanMentions(current, next, host.getMentions(), {
+      value: current,
+      start: target.start,
+      end: target.end,
+      inputType: "insertReplacementText",
+    });
+    for (const profileId of selectedAvatars.keys()) {
+      if (!mentions.some((mention) => mention.profileId === profileId)) {
+        selectedAvatars.delete(profileId);
+      }
+    }
+    host.commitDraft(next, mentions);
+    const caret = target.start + replacement.length;
+    close(draft);
+    queueMicrotask(() => {
+      if (host.getTextarea() !== textarea) {
+        return;
+      }
+      const currentTextarea = host.getTextarea();
+      focusComposerInput(currentTextarea, { preventScroll: true });
+      selectComposerInput(currentTextarea, caret, caret);
+    });
+  }
+
   function handleKeydown(event: KeyboardEvent, host: HumanMentionMenuHost) {
     let handled = false;
     setState((draft) => {
-      if (!draft.target || event.defaultPrevented || event.isComposing || event.keyCode === 229) {
+      if (!isOpen(draft) || event.defaultPrevented || event.isComposing || event.keyCode === 229) {
         return;
       }
       if (draft.search?.kind === "error" && event.key === "Tab") {
         return;
       }
+      const agents = draft.agents.matches;
+      const offset = agents.length;
       const users = draft.search?.kind === "ready" ? draft.search.result.users : [];
       handled = handleComposerMenuKeydown(event, {
-        count: users.length,
+        count: offset + users.length,
         index: draft.index,
         consumeEmpty: true,
         close: () => close(draft),
         move: (index) => {
           draft.index = index;
-          draft.selectedProfileId = users[index]?.profileId;
-          return users[index] ? paneDomId(host.paneId, `mention-option-${index}`) : null;
+          draft.selectedProfileId = users[index - offset]?.profileId;
+          return activeOptionId(draft, host.paneId);
         },
-        select: () => engine?.select(draft, users[draft.index]!, host),
+        select: () => {
+          const match = agents[draft.index];
+          if (match) {
+            selectAgent(draft, match, host);
+            return;
+          }
+          const person = users[draft.index - offset];
+          if (person) {
+            engine?.select(draft, person, host);
+          }
+        },
       });
     });
     return handled;
@@ -316,28 +434,38 @@ export function createHumanMentionMenu(onOpenChange?: (nextOpen: boolean) => voi
 
   return {
     get open() {
-      return state.target !== null;
+      return isOpen(state);
+    },
+    /** Whether a people directory backs the menu; without one it offers agents only. */
+    get peopleAvailable() {
+      return directory !== undefined;
     },
     state,
     selectedAvatarUrls,
     externalAccess,
     syncDirectory,
+    syncAgents,
     update: (input: MentionInput, intent: MentionIntent = "selection") =>
       setState((draft) => update(draft, input, intent)),
     close: () => setState(close),
     dispose,
     handleKeydown,
-    activeId: (paneId: string) =>
-      state.search?.kind === "ready" && state.search.result.users[state.index]
-        ? paneDomId(paneId, `mention-option-${state.index}`)
-        : null,
-    activeLabel: () =>
-      state.search?.kind === "ready"
-        ? (state.search.result.users[state.index]?.displayName ?? "")
-        : "",
+    activeId: (paneId: string) => activeOptionId(state, paneId),
+    activeLabel: () => {
+      const offset = state.agents.matches.length;
+      if (state.index < offset) {
+        return state.agents.matches[state.index]!.label;
+      }
+      return state.search?.kind === "ready"
+        ? (state.search.result.users[state.index - offset]?.displayName ?? "")
+        : "";
+    },
     select: (person: MentionPerson, host: HumanMentionMenuHost) =>
       setState((draft) => engine?.select(draft, person, host)),
-    hover: (index: number, profileId: string) =>
+    selectAgent: (match: AgentMentionMatch, host: HumanMentionMenuHost) =>
+      setState((draft) => selectAgent(draft, match, host)),
+    /** `index` counts agent rows first; a person row passes its profile id. */
+    hover: (index: number, profileId: string | undefined) =>
       setState((draft) => Object.assign(draft, { index, selectedProfileId: profileId })),
     retry: () => setState(searchPeople),
   };

@@ -141,6 +141,7 @@ function PaneComposer(props: ChatComposerProps & { questions: ComposerQuestions 
     () => ({ context: context(), predictions: readPredictionSource() }),
     ({ context: current, predictions }, previous) => {
       state.mentionMenu.syncDirectory(current.mentionDirectory);
+      state.mentionMenu.syncAgents(current.mentionAgents);
       if (current.clearSlashMenu) {
         state.slashMenu.reset();
       }
