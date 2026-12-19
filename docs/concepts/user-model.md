@@ -330,7 +330,7 @@ For example, the `identity` object for a Discord user is:
 
 Use the exact configured account ID and immutable sender ID. An identical sender ID on another account is a different binding. Repeating the same link is safe. A link already owned by another profile must first be explicitly unlinked from that profile. Unlinking also checks the expected profile, so a stale request cannot remove someone else's binding. The shared **Owner** profile is not a person and cannot receive these links.
 
-Links follow explicit profile merges and the surviving profile's current role. Linking does not rename or merge people, rewrite transcript attribution, assign session ownership, or change session visibility. Permission resolution separately checks the trusted incoming sender and the linked person's current authority.
+Links follow explicit profile merges and the surviving profile's current role. Linking does not rename or merge people, rewrite transcript attribution, assign session ownership, or change session visibility. Session rows display a linked sender as the person instead: the creator and matching channel participants show the profile name and avatar, and a direct conversation shows the profile's uploaded avatar in place of the channel's photo of that sender. Group and channel conversation images stay. Permission resolution separately checks the trusted incoming sender and the linked person's current authority.
 
 An authenticated personal requester can use a linked channel identity to steer
 their exact active session across the Control UI and channels, even when the

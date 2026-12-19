@@ -3,7 +3,6 @@ import {
   asPositiveFiniteNumber,
 } from "@openclaw/normalization-core/number-coercion";
 import { omitUndefinedFields } from "@openclaw/normalization-core/record-coerce";
-import { normalizeOptionalString } from "@openclaw/normalization-core/string-coerce";
 import { resolveAgentConfig } from "../agents/agent-scope.js";
 import { countRunningBackgroundProcesses } from "../agents/bash-process-observation.js";
 import { resolveModelContextTokenProjection } from "../agents/context.js";
@@ -44,9 +43,6 @@ import { resolveActiveFallbackState } from "../status/fallback-notice-state.js";
 import { readSessionFallbackModel } from "../status/session-fallback-model.js";
 import { projectSessionDeliveryFields } from "../utils/delivery-context.shared.js";
 import { INTERNAL_MESSAGE_CHANNEL } from "../utils/message-channel-constants.js";
-import { channelAvatarRevision } from "./channel-avatar-reference.js";
-import { buildControlUiChannelAvatarUrl } from "./control-ui-contract.js";
-import { normalizeControlUiBasePath } from "./control-ui-shared.js";
 import { sessionHasAutomation } from "./session-automation-index.js";
 import { sessionClassificationForRow } from "./session-classification.js";
 import { projectSessionRowProfiles } from "./session-identity-projection.js";
@@ -360,7 +356,10 @@ export function resolveGatewaySessionActiveModel(params: {
 }
 
 export function refreshSessionRowProfiles(materialized: ReturnType<typeof materializeSessionRow>) {
-  return replaceSessionRowFacts(materialized, projectSessionRowProfiles(materialized.source));
+  return replaceSessionRowFacts(
+    materialized,
+    projectSessionRowProfiles({ ...materialized.source, key: materialized.row.key }),
+  );
 }
 
 export function materializeSessionRow(
@@ -378,8 +377,7 @@ export function materializeSessionRow(
   const deliveryFields = projectSessionDeliveryFields(entry?.delivery);
   const channel = deliveryFields.channel ?? parseGroupKey(key)?.channel;
   const storedOrigin = deliveryFields.origin;
-  const avatar = normalizeOptionalString(storedOrigin?.avatar);
-  const controlUiBasePath = normalizeControlUiBasePath(cfg.gateway?.controlUi?.basePath);
+  const { channelAvatarUrl, ...profiles } = projectSessionRowProfiles(input);
   // Snooze shares the pin root-session rule.
   const pinnable = isPinnableSessionEntry(key, entry);
   const pinnedAt = pinnable ? entry?.pinnedAt : undefined;
@@ -417,7 +415,7 @@ export function materializeSessionRow(
     subagentControlScope: entry?.subagentControlScope,
     createdVia: entry?.createdVia,
     createdSurface: entry?.createdSurface,
-    ...projectSessionRowProfiles(input),
+    ...profiles,
     createdAt: entry?.createdAt,
     forkSource: entry?.forkSource,
     previousSessionId: entry?.previousSessionId,
@@ -426,9 +424,7 @@ export function materializeSessionRow(
     autoLabel: entry?.autoLabel,
     icon: entry?.icon,
     color: entry?.color,
-    channelAvatarUrl: avatar
-      ? buildControlUiChannelAvatarUrl(controlUiBasePath, key, channelAvatarRevision(avatar))
-      : undefined,
+    channelAvatarUrl,
     category: entry?.category,
     boardFace: entry?.boardFace,
     boardPresentation: entry?.boardPresentation,

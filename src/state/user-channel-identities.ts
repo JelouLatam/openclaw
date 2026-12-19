@@ -424,6 +424,30 @@ export function resolveUserChannelIdentityInDatabase(
   );
 }
 
+/** Stored profile ids are pre-merge; display readers resolve merges themselves. */
+export function listAllUserChannelIdentityLinks(
+  options: OpenClawStateDatabaseOptions = {},
+): UserChannelIdentityLink[] {
+  return (
+    withExistingOpenClawStateDatabaseReadOnly(
+      ({ db }) =>
+        tableExists(db, "user_profile_identities")
+          ? executeSqliteQuerySync(
+              db,
+              userProfilesDb(db)
+                .selectFrom("user_profile_identities")
+                .select(["subject", "profile_id"])
+                .where("provider", "=", CHANNEL_IDENTITY_PROVIDER),
+            ).rows.flatMap(({ subject, profile_id }) => {
+              const identity = readIdentity(subject);
+              return identity ? [{ profileId: profile_id, identity }] : [];
+            })
+          : [],
+      options,
+    ) ?? []
+  );
+}
+
 export function resolveUserChannelIdentity(
   identity: UserChannelIdentity,
   options: OpenClawStateDatabaseOptions = {},

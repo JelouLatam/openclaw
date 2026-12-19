@@ -29,12 +29,22 @@ import type { SessionOwnerFacetIdentity } from "../shared/session-types.js";
 import { sortAndLimitBy } from "../shared/sort-and-limit.js";
 import { resolveUserProfileReference } from "../state/user-profile-list.js";
 import type { UserProfileIdentity } from "../state/user-profiles.types.js";
-import { buildControlUiResourcePath } from "./control-ui-contract.js";
+import { projectSessionDeliveryFields } from "../utils/delivery-context.shared.js";
+import { channelAvatarRevision } from "./channel-avatar-reference.js";
+import {
+  buildControlUiChannelAvatarUrl,
+  buildControlUiResourcePath,
+} from "./control-ui-contract.js";
 import { normalizeControlUiBasePath } from "./control-ui-shared.js";
 import {
   resolveCurrentUserProfileDisplay,
   type CurrentUserProfileDisplay,
 } from "./current-user-profile-display.js";
+import {
+  linkSessionChannelParticipant,
+  linkedCreatorReplacesChannelAvatar,
+  projectLinkedSessionCreator,
+} from "./session-channel-identity-projection.js";
 import type { SessionEntryPair } from "./session-list-order.js";
 
 export type SessionActorProfileIdentity = Extract<CurrentUserProfileDisplay, { kind: "resolved" }>;
@@ -110,6 +120,7 @@ export function createSessionIdentityProjection() {
 
 /** Profile publications invalidate display facts independently of stored session metadata. */
 export function projectSessionRowProfiles(input: {
+  key: string;
   entry: SessionEntry | undefined;
   cfg: OpenClawConfig;
   userProfileIdentityById: Map<string, SessionActorProfileIdentity | undefined>;
@@ -117,6 +128,7 @@ export function projectSessionRowProfiles(input: {
   identityProjection?: SessionIdentityProjection;
 }) {
   const { entry, cfg, userProfileIdentityById, configuredAgentIds, identityProjection } = input;
+  const origin = projectSessionDeliveryFields(entry?.delivery).origin;
   const owner = (identityProjection?.owner ?? projectSessionOwner)(
     entry,
     userProfileIdentityById,
@@ -128,17 +140,39 @@ export function projectSessionRowProfiles(input: {
     userProfileIdentityById,
     cfg,
   );
-  const ownerKey = owner?.actor.identity && JSON.stringify(owner.actor.identity);
-  const participants = [...projected].flatMap(([key, participant]) =>
-    key === ownerKey ? [] : [participant],
+  const linkedCreator = projectLinkedSessionCreator(
+    entry,
+    origin,
+    userProfileIdentityById,
+    projectSessionParticipant,
   );
-  return {
-    createdActor: projectSessionActor(
+  const createdActor =
+    linkedCreator ??
+    projectSessionActor(
       resolveSessionCreatorActor(entry?.createdActor),
       userProfileIdentityById,
       cfg,
       Boolean(sessionCreatorProfileId(entry?.createdActor)),
-    ),
+    );
+  // Without an owner, the linked creator is the row's lead face, as an owner would be.
+  const leadIdentity = owner?.actor.identity ?? linkedCreator?.identity;
+  const leadKey = leadIdentity && JSON.stringify(leadIdentity);
+  const seen = new Set(leadKey ? [leadKey] : []);
+  const participants = [...projected].flatMap(([storedKey, stored]) => {
+    const participant =
+      stored.identity.type === "remote" || stored.identity.type === "observation"
+        ? linkSessionChannelParticipant(stored, userProfileIdentityById, projectSessionParticipant)
+        : stored;
+    const key = participant === stored ? storedKey : JSON.stringify(participant.identity);
+    if (seen.has(key)) {
+      return [];
+    }
+    seen.add(key);
+    return [participant];
+  });
+  const avatar = normalizeOptionalString(origin?.avatar);
+  return {
+    createdActor,
     owner,
     // Keep the released v4 summary stable; expanded identities are additive for newer clients.
     participants: participants.length
@@ -149,6 +183,15 @@ export function projectSessionRowProfiles(input: {
       : undefined,
     participantCount: participants.length || undefined,
     archivedBy: projectSessionActor(entry?.archivedBy, userProfileIdentityById, cfg),
+    // Profile publications refresh this too, so a link change swaps a DM's photo for the person.
+    channelAvatarUrl:
+      avatar && !linkedCreatorReplacesChannelAvatar(entry, origin, createdActor)
+        ? buildControlUiChannelAvatarUrl(
+            normalizeControlUiBasePath(cfg.gateway?.controlUi?.basePath),
+            input.key,
+            channelAvatarRevision(avatar),
+          )
+        : undefined,
   };
 }
 

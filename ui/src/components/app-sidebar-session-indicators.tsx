@@ -20,6 +20,11 @@ import {
 } from "./solid/session-presentation.tsx";
 import { EMPTY_VIEWER_IDENTITIES } from "./solid/viewer-facepile.tsx";
 import "./tooltip.ts";
+/** The Gateway projects a linked channel creator as a profile without making them the owner. */
+function linkedCreatorLeadActor(actor: SidebarRecentSession["createdActor"]) {
+  return actor?.identity?.type === "profile" && actor.label ? actor : undefined;
+}
+
 /** Compose independently owned session state and context indicators. */
 export function renderSidebarSessionIndicators(
   host: () => SessionListHost,
@@ -50,7 +55,7 @@ export function renderSidebarSessionIndicators(
     return host().sessionOwnershipVisibility.avatars
       ? host().sessionsStatusFilter === "archived"
         ? readSessionValue.archivedBy
-        : readSessionValue.owner?.actor
+        : (readSessionValue.owner?.actor ?? linkedCreatorLeadActor(readSessionValue.createdActor))
       : undefined;
   });
   const ownerViewing = createMemo(() => {
