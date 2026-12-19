@@ -1,8 +1,11 @@
 import { expect, it } from "vitest";
+import { loadTranscriptEventsSync } from "../../../config/sessions/session-accessor.js";
 import type { Context } from "../../../llm/types.js";
 import { createUserTurnTranscriptRecorder } from "../../../sessions/user-turn-transcript.js";
+import { PLUGIN_PROMPT_CONTEXT_TYPE } from "../../plugin-prompt-context.js";
 import {
   createAssistant,
+  createAssistantResultStream,
   holdAssistantResponse,
   registerAgentSessionLoopTestLifecycle,
   streamMocks,
@@ -13,6 +16,8 @@ import { removeTrailingMidTurnPrecheckAssistantError } from "./attempt-transcrip
 import { MidTurnPrecheckSignal } from "./midturn-precheck.js";
 
 registerAgentSessionLoopTestLifecycle();
+
+type TranscriptEvent = { type?: string; message?: { role?: string } & Record<string, unknown> };
 
 it("resumes the unfinished keyed turn across accepted steering without growing its prompt", async () => {
   await withInterruptedTurn(
@@ -136,5 +141,44 @@ it("saves the answer to steering that arrives while a compacted turn is resent i
       }
     },
     { interruptedTurn: false, toolProgress: true, compactedInput: true, admittedReceipt: true },
+  );
+});
+
+it("resumes the admitted user across persisted plugin context without duplicating it", async () => {
+  await withInterruptedTurn(
+    false,
+    async (fixture) => {
+      const manager = SessionManager.open(fixture.target, fixture.attempt.workspaceDir);
+      manager.appendCustomMessageEntry(
+        PLUGIN_PROMPT_CONTEXT_TYPE,
+        "Synthetic current context",
+        false,
+      );
+      const before = loadTranscriptEventsSync(fixture.target) as TranscriptEvent[];
+      streamMocks.streamSimple.mockImplementation((model) =>
+        createAssistantResultStream(
+          createAssistant(model, [{ type: "text", text: "Recovered turn" }]),
+        ),
+      );
+      await withReplaySession(fixture, false, async (session, submit) => {
+        await submit();
+        expect(streamMocks.streamSimple).toHaveBeenCalledOnce();
+        expect(session.getLastAssistantText()).toBe("Recovered turn");
+      });
+      const after = loadTranscriptEventsSync(fixture.target) as TranscriptEvent[];
+      // Replay may record the model prompt projection on the admitted user; the
+      // persisted prefix is otherwise unchanged.
+      const withoutProjection = (events: TranscriptEvent[]) =>
+        events.map((event) =>
+          event.type === "message"
+            ? { ...event, message: { ...event.message, __openclaw: undefined } }
+            : event,
+        );
+      expect(withoutProjection(after.slice(0, before.length))).toEqual(withoutProjection(before));
+      expect(
+        after.filter((event) => event.type === "message" && event.message?.role === "user"),
+      ).toHaveLength(1);
+    },
+    { interruptedTurn: false, toolProgress: false },
   );
 });

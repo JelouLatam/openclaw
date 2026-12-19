@@ -119,7 +119,9 @@ export function createSessionCompactionEntry(
     details,
     fromHook,
     ...(tokensAfter !== undefined ? { tokensAfter } : {}),
-    ...(metadata?.runId || metadata?.itemId ? { __openclaw: metadata } : {}),
+    ...(metadata?.runId || metadata?.itemId || metadata?.pluginPromptContext
+      ? { __openclaw: metadata }
+      : {}),
   };
 }
 

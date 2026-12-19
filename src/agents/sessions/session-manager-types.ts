@@ -47,7 +47,12 @@ export interface CompactionEntry<T = unknown> extends Omit<
   CoreSessionEntry<"compaction">,
   "details"
 > {
-  __openclaw?: { runId?: string; itemId?: string };
+  __openclaw?: {
+    runId?: string;
+    itemId?: string;
+    /** The summary may retain earlier plugin context even when its snapshot is no longer kept. */
+    pluginPromptContext?: true;
+  };
   /** Context estimate after compaction, retained with its ordinary transcript marker. */
   tokensAfter?: number;
   /** Extension-specific data, such as artifact indexes or version markers. */

@@ -9,6 +9,7 @@ import {
   OPENCLAW_RUNTIME_CONTEXT_CUSTOM_TYPE,
   SYSTEM_UPDATE_MESSAGE_CUSTOM_TYPE,
 } from "../internal-runtime-context.js";
+import { PLUGIN_PROMPT_CONTEXT_TYPE } from "../plugin-prompt-context.js";
 import { isSessionContextMetadataEntry } from "./session-manager-codec.js";
 import {
   prepareSessionManagerHydration,
@@ -61,7 +62,8 @@ function traversalEntry(
       entry.type === "compaction" ||
       (entry.type === "custom_message" &&
         (entry.customType === OPENCLAW_RUNTIME_CONTEXT_CUSTOM_TYPE ||
-          entry.customType === SYSTEM_UPDATE_MESSAGE_CUSTOM_TYPE)) ||
+          entry.customType === SYSTEM_UPDATE_MESSAGE_CUSTOM_TYPE ||
+          entry.customType === PLUGIN_PROMPT_CONTEXT_TYPE)) ||
       (isInterruptedTail?.(entry) ?? false),
   };
 }

@@ -12,6 +12,7 @@ import {
   RUNTIME_CONTEXT_END_MARKER,
 } from "../llm/types.js";
 import { escapeRegExp } from "../shared/regexp.js";
+import { deduplicatePluginPromptContext } from "./plugin-prompt-context.js";
 
 export {
   SYSTEM_UPDATE_MESSAGE_CUSTOM_TYPE,
@@ -387,15 +388,18 @@ export function resolvePendingRuntimeContextReplay<T>(params: {
   return {
     persistedUserIndex,
     replayPersistedCarrier,
-    pendingContextMessages: replayPersistedCarrier
-      ? params.pendingContextMessages.filter(
-          (message) =>
-            !isOpenClawRuntimeContextCustomMessage(message) ||
-            // Fallback context extends a dispatched turn; ordinary retries reuse
-            // its original carrier instead of refreshing the frozen prefix.
-            isAdditiveRuntimeContextMessage(message),
-        )
-      : params.pendingContextMessages,
+    pendingContextMessages: deduplicatePluginPromptContext(
+      params.messages,
+      replayPersistedCarrier
+        ? params.pendingContextMessages.filter(
+            (message) =>
+              !isOpenClawRuntimeContextCustomMessage(message) ||
+              // Fallback context extends a dispatched turn; ordinary retries reuse
+              // its original carrier instead of refreshing the frozen prefix.
+              isAdditiveRuntimeContextMessage(message),
+          )
+        : params.pendingContextMessages,
+    ),
   };
 }
 

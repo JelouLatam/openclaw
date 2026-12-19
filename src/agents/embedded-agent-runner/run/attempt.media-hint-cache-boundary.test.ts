@@ -76,7 +76,7 @@ it("#85203 keeps static hooks and model identity stable with a marker-free hook 
     const prompt = await prepareEmbeddedAttemptPromptAssembly({
       ...common,
       activeSession: { messages: [] },
-      sessionManager: { getLeafId: () => null },
+      sessionManager: { getLeafId: () => null, getBranch: () => [] },
       hookRunner,
       hookAgentId: "main",
       diagnosticTrace: { traceId: "11111111111111111111111111111111" },

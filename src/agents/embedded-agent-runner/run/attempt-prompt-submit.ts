@@ -14,6 +14,7 @@ import type { CompactionRequestBudget } from "../../sessions/compaction/preparat
 import { attachPromptCompactionRequestBudget } from "../../sessions/compaction/request-budget.js";
 import type { FixedRequestTokenPressure } from "../../sessions/context-token-pressure.js";
 import type { AgentSession } from "../../sessions/index.js";
+import type { CustomMessage } from "../../sessions/messages.js";
 import { withSessionManagerWrite } from "../../sessions/session-manager-write-admission.js";
 import {
   declarePromptHistoryRewrite,
@@ -99,6 +100,7 @@ export async function submitEmbeddedAttemptPrompt(input: {
   ) => MeasuredRequestContext | undefined | Promise<MeasuredRequestContext | undefined>;
   persistToolResultProjections: () => Promise<void>;
   prependContext?: string;
+  pluginContextMessage?: CustomMessage<string>;
   promptActiveSession: PromptActiveSession;
   runtimeContextMessage?: RuntimeContextCustomMessage;
   runtimeOnly: boolean;
@@ -331,6 +333,10 @@ export async function submitEmbeddedAttemptPrompt(input: {
   if (modelOnlyPrompt) {
     input.setNextUserMessagePersistence?.("runtime");
   }
+  const pluginSnapshot = input.pluginContextMessage;
+  const cleanupPluginSnapshot = pluginSnapshot
+    ? activeSession[agentSessionQueuePromptContext](pluginSnapshot)
+    : () => {};
   try {
     // Persist after the user (or synthetic runtime prompt), retiring unconsumed
     // context when preflight handles or rejects the prompt before the loop starts.
@@ -353,6 +359,7 @@ export async function submitEmbeddedAttemptPrompt(input: {
       // Preflight can fail before consuming the one-shot persistence mode.
       input.setNextUserMessagePersistence?.("normal");
     }
+    cleanupPluginSnapshot();
     cleanupProviderPromptHistoryTransform();
     cleanupModelPromptTransform();
   }

@@ -7,6 +7,7 @@ import {
 } from "../../config/sessions/transcript-write-context.js";
 import type { ImageContent, TextContent } from "../../llm/types.js";
 import { recordModelFallbackStop } from "../model-fallback-stop.js";
+import { hasPluginPromptContextSnapshot } from "../plugin-prompt-context.js";
 import type { SessionTreeEntry as CoreSessionTreeEntry } from "../runtime/index.js";
 import type { CustomMessage } from "./messages.js";
 import {
@@ -16,6 +17,7 @@ import {
 import { createSessionCompactionEntry } from "./session-compaction-persistence.js";
 import { withSessionManagerAppend } from "./session-manager-append-admission.js";
 import { SessionManagerAppend } from "./session-manager-append.js";
+import { getLatestCompactionEntry } from "./session-manager-codec.js";
 import { generateSessionEntryId } from "./session-manager-id.js";
 import { prepareSessionManagerSync } from "./session-manager-incognito-scope.js";
 import { SessionManagerActorCommittedError } from "./session-manager-persistence-error.js";
@@ -54,6 +56,21 @@ export class SessionManagerEntries extends SessionManagerAppend {
     };
   }
 
+  /** A compaction summary may retain plugin context its snapshot no longer shows. */
+  private withPluginPromptContextMetadata(
+    metadata: CompactionEntry["__openclaw"],
+  ): CompactionEntry["__openclaw"] {
+    // Read the already loaded active branch, including its latest compaction marker.
+    // Do not hydrate discarded transcript payloads merely to recover this lifecycle bit.
+    const branch = this[sessionManagerReadTranscriptBranch]();
+    const { __openclaw: previousCompactionMetadata } = getLatestCompactionEntry(branch) ?? {};
+    const pluginPromptContext =
+      hasPluginPromptContextSnapshot(
+        buildCoreSessionContext(branch as CoreSessionTreeEntry[]).messages,
+      ) || previousCompactionMetadata?.pluginPromptContext === true;
+    return pluginPromptContext ? { ...metadata, pluginPromptContext: true } : metadata;
+  }
+
   async appendCompactionAsync(
     summary: string,
     firstKeptEntryId: string,
@@ -70,7 +87,7 @@ export class SessionManagerEntries extends SessionManagerAppend {
       tokensBefore,
       details,
       fromHook,
-      metadata,
+      this.withPluginPromptContextMetadata(metadata),
       tokensAfter,
     );
     await this.appendEntryAsync(entry, {
@@ -97,7 +114,7 @@ export class SessionManagerEntries extends SessionManagerAppend {
       tokensBefore,
       details,
       fromHook,
-      metadata,
+      this.withPluginPromptContextMetadata(metadata),
       tokensAfter,
     );
     this.appendEntry(entry, {

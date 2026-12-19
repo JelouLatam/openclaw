@@ -24,10 +24,15 @@ import {
   projectRuntimeContextFragments,
   type RuntimeContextFragment,
 } from "../../internal-runtime-context.js";
+import {
+  buildPluginPromptContextSnapshot,
+  deduplicatePluginPromptContext,
+} from "../../plugin-prompt-context.js";
 import { buildRuntimeFactsContext } from "../../runtime-facts-prompt.js";
 import type { AgentMessage } from "../../runtime/index.js";
 import { wrapUntrustedPromptDataBlock } from "../../sanitize-for-prompt.js";
 import type { AgentSession, SessionManager } from "../../sessions/index.js";
+import { getLatestCompactionEntry } from "../../sessions/session-manager-codec.js";
 import {
   appendModelIdentitySystemPrompt,
   buildModelIdentityPromptLine,
@@ -83,7 +88,7 @@ export async function prepareEmbeddedAttemptPromptAssembly(input: {
     | "fastMode"
   >;
   activeSession: Pick<AgentSession, "messages">;
-  sessionManager: Pick<SessionManager, "getLeafId">;
+  sessionManager: Pick<SessionManager, "getLeafId" | "getBranch">;
   hookRunner: HookRunner;
   hookAgentId: string;
   diagnosticTrace: DiagnosticTraceContext;
@@ -155,6 +160,7 @@ export async function prepareEmbeddedAttemptPromptAssembly(input: {
   const promptEvent = {
     prompt: attempt.pluginRuntimeRefreshUserPrompt ?? effectivePrompt,
     messages: promptBuildMessages,
+    persistentContextSupported: true,
   };
   const hookResult = preserveExactPrompt
     ? undefined
@@ -165,6 +171,7 @@ export async function prepareEmbeddedAttemptPromptAssembly(input: {
         hookCtx,
         hookRunner: input.hookRunner,
         refreshContinuation: attempt.pluginRuntimeRefreshUserPrompt !== undefined,
+        persistentContextSupported: true,
       });
 
   const assertAdmittedActive = resolveAdmittedRunActiveAssertion(
@@ -347,12 +354,21 @@ export async function prepareEmbeddedAttemptPromptAssembly(input: {
     ? currentUserAdmission.effectiveParentId
     : input.sessionManager.getLeafId();
 
+  const { __openclaw: latestCompactionMetadata } = preserveExactPrompt
+    ? {}
+    : (getLatestCompactionEntry(input.sessionManager.getBranch()) ?? {});
+
   return {
     assertHostActive,
     hookCtx,
     effectivePrompt,
     promptBuildPrependContext,
     promptBuildAppendContext,
+    hasSummarizedPluginContext: latestCompactionMetadata?.pluginPromptContext === true,
+    persistentContext: preserveExactPrompt
+      ? undefined
+      : (joinHookContext(hookResult?.persistentContext, authorizedHookResult?.persistentContext) ??
+        null),
     effectiveTranscriptPrompt,
     originContext,
     transcriptLeafId,
@@ -380,6 +396,8 @@ type PromptContextAttempt = Pick<
 type PromptAssemblyContext = {
   promptBuildPrependContext?: string;
   promptBuildAppendContext?: string;
+  hasSummarizedPluginContext?: boolean;
+  persistentContext?: string | null;
   effectivePrompt: string;
   effectiveTranscriptPrompt: string;
   originContext?: ReturnType<typeof buildInterSessionPromptContext>;
@@ -547,9 +565,20 @@ export async function prepareEmbeddedAttemptPromptContext(input: {
           contextFragments,
           input.inHistorySystemUpdates,
         );
-  const messagesForCurrentPrompt = runtimeContextMessageForCurrentTurn
-    ? [...sessionMessages, runtimeContextMessageForCurrentTurn]
-    : sessionMessages;
+  const pluginContextMessageForCurrentTurn = buildPluginPromptContextSnapshot(
+    input.prompt.persistentContext,
+    sessionMessages,
+    input.prompt.hasSummarizedPluginContext,
+  );
+  const pluginContextMessages = deduplicatePluginPromptContext(
+    sessionMessages,
+    pluginContextMessageForCurrentTurn ? [pluginContextMessageForCurrentTurn] : [],
+  );
+  const messagesForCurrentPrompt = [
+    ...sessionMessages,
+    ...(runtimeContextMessageForCurrentTurn ? [runtimeContextMessageForCurrentTurn] : []),
+    ...pluginContextMessages,
+  ];
   const boundaryInput = {
     sessionVersion: input.isRawModelRun ? undefined : input.sessionVersion,
     appendOnlyRuntimeContext: input.appendOnlyRuntimeContext,
@@ -601,6 +630,7 @@ export async function prepareEmbeddedAttemptPromptContext(input: {
     promptToolResultMaxChars,
     ...(runtimeContextMessageForCurrentTurn ? { runtimeContextMessageForCurrentTurn } : {}),
     runtimeContextFragments: contextFragments,
+    ...(pluginContextMessageForCurrentTurn ? { pluginContextMessageForCurrentTurn } : {}),
     systemPromptForHook,
   };
 }

@@ -94,6 +94,8 @@ export function createPromptAssemblyResult(
     effectiveTranscriptPrompt: input.attempt.prompt,
     promptBuildPrependContext: undefined,
     promptBuildAppendContext: undefined,
+    hasSummarizedPluginContext: false,
+    persistentContext: undefined,
     originContext: undefined,
     transcriptLeafId: null,
   };

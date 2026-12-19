@@ -47,6 +47,7 @@ export async function resolvePromptBuildHookResult(params: {
   hookCtx: PluginHookAgentContext;
   hookRunner?: PromptBuildHookRunner | null;
   refreshContinuation?: boolean;
+  persistentContextSupported?: boolean;
 }): Promise<ResolvedPromptBuildHookResult> {
   const turnContext = await resolvePluginTurnContext(params);
   const logHookFailure = (hookName: string) => (hookErr: unknown) => {
@@ -57,6 +58,7 @@ export async function resolvePromptBuildHookResult(params: {
     ? await params.hookRunner
         .runBeforePromptBuild(
           {
+            persistentContextSupported: params.persistentContextSupported,
             prompt: params.prompt,
             messages: params.messages,
           },
@@ -92,6 +94,7 @@ export async function resolvePromptBuildHookResult(params: {
       ? { decisionPromptBuildFields }
       : {}),
     systemPrompt: promptBuildResult?.systemPrompt,
+    persistentContext: promptBuildResult?.persistentContext,
     ...(promptBuildResult?.toolsAllow !== undefined
       ? { toolsAllow: promptBuildResult.toolsAllow }
       : {}),
