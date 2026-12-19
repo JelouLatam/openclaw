@@ -527,8 +527,13 @@ function CardDetailsContent(props: WorkboardProps & { card: WorkboardCard }) {
               >
                 <section class="workboard-detail__section workboard-detail__activity">
                   {events().length ? (
-                    <>
-                      <h3>{t("workboard.eventsLabel")}</h3>
+                    <details class="workboard-detail__disclosure workboard-detail__events-disclosure">
+                      <summary>
+                        <span class="workboard-detail__disclosure-chevron" aria-hidden="true">
+                          {icons.chevronDown}
+                        </span>
+                        {t("workboard.eventsLabel")} ({events().length})
+                      </summary>
                       <ol class="workboard-detail__list workboard-detail__events">
                         <For each={events()} keyed={(event) => event.id}>
                           {(event) => (
@@ -539,7 +544,7 @@ function CardDetailsContent(props: WorkboardProps & { card: WorkboardCard }) {
                           )}
                         </For>
                       </ol>
-                    </>
+                    </details>
                   ) : undefined}
                   {comments().length ? (
                     <>
