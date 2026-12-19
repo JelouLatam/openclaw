@@ -46,6 +46,7 @@ import {
 import { suppressPendingFinalDelivery } from "./dispatch-from-config.pending-final.js";
 import type { PrepareDispatchOperationReadyState } from "./dispatch-from-config.prepare-operation.js";
 import { runReplyDispatchHook } from "./dispatch-from-config.reply-dispatch-hook.js";
+import { captureBeforeDispatchSenderIdentity } from "./dispatch-from-config.sender-identity.js";
 import { createSessionMetadataChangeNotifier } from "./dispatch-from-config.session-metadata.js";
 import {
   mirrorDeliveredReplyToTranscript,
@@ -555,11 +556,7 @@ export async function chooseDispatchRoute(state: PrepareDispatchOperationReadySt
   let takeover:
     | { payload: ReplyPayload; deliveryId: string; recordProcessed: () => void }
     | undefined;
-  if (
-    state.allowInboundHandlers &&
-    !admittedSessionSettingsRestrictRuntime(params.replyOptions?.admittedSessionSettings) &&
-    hookRunner?.hasHooks("before_dispatch")
-  ) {
+  if (state.allowInboundHandlers && hookRunner?.hasHooks("before_dispatch")) {
     // This outer lookup key is resolved from the routed context; fields inside
     // sessionStoreEntry.entry cannot redirect hook or requester lineage.
     const beforeDispatchSessionKey = sessionStoreEntry.sessionKey ?? sessionKey;
@@ -572,6 +569,7 @@ export async function chooseDispatchRoute(state: PrepareDispatchOperationReadySt
         threadId: routeReplyThreadId,
       },
     });
+    const senderIdentity = captureBeforeDispatchSenderIdentity(ctx);
     const beforeDispatchResult = await traceReplyPhase("reply.before_dispatch_hooks", () =>
       runWithDispatchLifecycleAdmission(() =>
         runWithDispatchAbortSignal(
@@ -594,6 +592,7 @@ export async function chooseDispatchRoute(state: PrepareDispatchOperationReadySt
                 content: hookContext.content,
                 body: hookContext.bodyForAgent ?? hookContext.body,
                 channel: hookContext.channelId,
+                ...senderIdentity(hookContext.senderE164),
                 isGroup: hookContext.isGroup,
                 timestamp: hookContext.timestamp,
               },
@@ -603,6 +602,7 @@ export async function chooseDispatchRoute(state: PrepareDispatchOperationReadySt
                   channelId: hookContext.channelId,
                   accountId: hookContext.accountId,
                   conversationId: state.hookState.inboundClaimContext.conversationId,
+                  ...senderIdentity(hookContext.senderE164),
                 },
                 { prepare: state.assertCurrentBindingRoute },
               ),

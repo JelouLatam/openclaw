@@ -650,6 +650,7 @@ export function createHookRunner(
     event: HookEvent<K>,
     ctx: HookContext<K>,
     runHandler?: (run: () => Promise<TResult | void>) => Promise<TResult | void>,
+    onFailClosed?: (hook: PluginHookRegistration<K>) => TResult,
   ): Promise<TResult | undefined> {
     const hooks = getHooksForName(registry, hookName, ctx);
     logger?.debug?.(`[hooks] running ${hookName} (${hooks.length} handlers, first-claim wins)`);
@@ -661,6 +662,7 @@ export function createHookRunner(
       ctx,
       runHandler,
       stopOnError?.(ctx),
+      onFailClosed,
     );
     return outcome.status === "handled" ? outcome.result : undefined;
   }
@@ -675,6 +677,7 @@ export function createHookRunner(
     ctx: HookContext<K>,
     runHandler?: (run: () => Promise<TResult | void>) => Promise<TResult | void>,
     stopOnError = false,
+    onFailClosed?: (hook: PluginHookRegistration<K>) => TResult,
   ): Promise<
     | { status: "handled"; result: TResult }
     | { status: "declined" }
@@ -706,12 +709,30 @@ export function createHookRunner(
                 ctx,
               ),
             );
-            const outcome = await awaitHook(current, promise);
+            const outcome = await awaitHook(
+              current,
+              promise,
+              hookName === "before_dispatch" && current.failurePolicy === "fail-closed"
+                ? 3_000
+                : undefined,
+            );
             replaced = outcome === HOOK_REPLACED;
             return outcome === HOOK_REPLACED ? undefined : outcome;
           };
           handlerResult = runHandler ? await runHandler(invokeHandler) : await invokeHandler();
         } catch (err) {
+          if (
+            hookName === "before_dispatch" &&
+            current.failurePolicy === "fail-closed" &&
+            onFailClosed
+          ) {
+            if (admission?.prepare) {
+              await admission.prepare();
+            }
+            admission?.assertCurrent?.();
+            logger?.error(`[hooks] before_dispatch gate from ${current.pluginId} failed closed`);
+            return { status: "handled", result: onFailClosed(current) };
+          }
           firstError ??= sanitizeHookError(err);
           handleHookError({ hookName, pluginId: current.pluginId, error: err });
           // An invoked ACP handler may already have started work, including after a timeout.
@@ -863,6 +884,10 @@ export function createHookRunner(
       event,
       ctx,
       runHandler,
+      (hook) => ({
+        handled: true,
+        text: hook.failureText?.trim() || "Unable to verify this message. Please try again.",
+      }),
     );
   }
 

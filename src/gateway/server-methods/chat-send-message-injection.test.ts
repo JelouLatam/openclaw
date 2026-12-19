@@ -23,6 +23,7 @@ import {
 } from "../../config/sessions/session-accessor.js";
 import { upsertSessionEntryCore } from "../../config/sessions/session-accessor.sqlite-entry.js";
 import { logMessageProcessed } from "../../logging/diagnostic.js";
+import { getGlobalHookRunner } from "../../plugins/hook-runner-global.js";
 import {
   replyMessageInjectionTargetOwner,
   type ReplyBackendMessageInjectionV2,
@@ -281,6 +282,16 @@ describe("finalizeAcceptedChatSendMessageInjection", () => {
 });
 
 describe("createChatSendMessageInjectionStarter admission fence", () => {
+  it("routes steering through reply dispatch when an inbound gate is installed", async () => {
+    vi.mocked(getGlobalHookRunner).mockReturnValueOnce({
+      hasHooks: (hook: string) => hook === "before_dispatch",
+    } as unknown as ReturnType<typeof getGlobalHookRunner>);
+    const begin = createChatSendMessageInjectionStarter(makeStarterParams());
+    await expect(begin()).resolves.toBeUndefined();
+    expect(beginReplyMessageInjectionTarget).not.toHaveBeenCalled();
+    expect(prepareReplyMessageContinuation).not.toHaveBeenCalled();
+  });
+
   it.each([
     { mode: "gateway", legacy: false },
     { mode: undefined, legacy: false },

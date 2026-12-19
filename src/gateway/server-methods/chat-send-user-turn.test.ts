@@ -134,6 +134,10 @@ describe("prepareChatSendUserTurn", () => {
     });
     const ctx = finalizeInboundContext({ ...prepared.ctx });
     const prompt = buildInboundUserContextPrefix(ctx);
+    expect(getRequesterProfile(ctx)?.authenticatedUserId).toBe(
+      verified && !synthetic ? "ada@example.test" : undefined,
+    );
+    expect(prompt).not.toContain("ada@example.test");
     if (verified && !synthetic) {
       expect(requesterProfile(prompt)).toEqual({ id: profileId, display_name: "Ada" });
     } else {

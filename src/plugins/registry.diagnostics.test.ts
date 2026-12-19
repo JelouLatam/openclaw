@@ -49,6 +49,25 @@ function createRegistrationFixture() {
 }
 
 describe("plugin registration diagnostics", () => {
+  it("retains fail-closed inbound gate policy through the public registration API", () => {
+    const { builder, createRecord } = createRegistrationFixture();
+    const record = createRecord("gate", { origin: "bundled" });
+    const api = builder.createApi(record, { config: {} });
+    api.on("before_dispatch", () => ({ handled: false }), {
+      failurePolicy: "fail-closed",
+      failureText: "Try again.",
+      timeoutMs: 50,
+    });
+    expect(builder.registry.typedHooks).toEqual([
+      expect.objectContaining({
+        hookName: "before_dispatch",
+        failurePolicy: "fail-closed",
+        failureText: "Try again.",
+        timeoutMs: 50,
+      }),
+    ]);
+  });
+
   it("rejects undeclared engines without registering them and preserves legacy registration", () => {
     const { builder, createRecord } = createRegistrationFixture();
     const record = createRecord("vendor-plugin");

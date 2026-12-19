@@ -11,6 +11,8 @@ export type PreparedRequesterProfile = Readonly<{
   id: string;
   displayName: string | null;
   operatorAuthority?: AdmittedRunOperatorAuthority;
+  /** Authenticated ingress identity; never projected into the model prompt. */
+  authenticatedUserId?: string;
   isCurrent: () => boolean;
 }>;
 
