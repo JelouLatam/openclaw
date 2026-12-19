@@ -379,6 +379,29 @@ export function createControlUiPluginHost(
         openPreferredApplicationSession(context, sessionKey, session?.agentId);
         window.dispatchEvent(event);
       },
+      closePanel({ id, sessionKey, agentId }) {
+        const context = current();
+        if (!owner.contributions.panels.has(id)) {
+          throw new Error("A plugin can close only its own registered panel.");
+        }
+        const targetKey = sessionKey.trim();
+        if (!targetKey) {
+          throw new Error("A plugin panel requires a session key.");
+        }
+        const detail: PluginPanelToggleDetail = {
+          pluginId: owner.descriptor.pluginId,
+          panelId: id,
+          sessionKey: targetKey,
+          agentId:
+            agentId ??
+            parseAgentSessionKey(targetKey)?.agentId ??
+            context.agentSelection.state.selectedId ??
+            undefined,
+          open: false,
+        };
+        // Closing never navigates: only a mounted pane for this conversation applies it.
+        window.dispatchEvent(new CustomEvent(PLUGIN_PANEL_TOGGLE_EVENT, { detail }));
+      },
       registerAction: (value) => runtime.register(owner, "actions", value),
       registerAccessory: (value) => runtime.register(owner, "accessories", value),
       registerWidget: (value) => runtime.register(owner, "widgets", value),

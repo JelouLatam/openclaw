@@ -343,6 +343,8 @@ export type ControlUiHost = {
       (id: string, session?: BoardGetParams): void;
       (target: ControlUiPanelTarget): void;
     };
+    /** Close one of this plugin's registered panels in the target conversation's native sidebar. */
+    closePanel: (target: ControlUiPanelTarget) => void;
     registerAction: (action: ControlUiAction) => ControlUiDisposer;
     registerAccessory: (accessory: ControlUiAccessory) => ControlUiDisposer;
     registerWidget: (widget: ControlUiWidget) => ControlUiDisposer;

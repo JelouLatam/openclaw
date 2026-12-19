@@ -613,7 +613,7 @@ it("opens only owned panels and retires retained view and activation handles", (
   expect(() => host.ui.openPanel("document")).toThrow("activation has ended");
 });
 
-it("opens an owned panel from a single exact-conversation target", () => {
+it("opens and closes an owned panel from a single exact-conversation target", () => {
   const navigate = vi.fn();
   const context = {
     basePath: "",
@@ -654,8 +654,29 @@ it("opens an owned panel from a single exact-conversation target", () => {
     }),
   );
   expect(takeSessionPanelToggle("plugin:review/android", sessionKey, "writer")).not.toBeNull();
+
+  expect(() =>
+    host.ui.closePanel({ id: "other-plugin-panel", sessionKey, agentId: "writer" }),
+  ).toThrow("own registered panel");
+  host.ui.closePanel({ id: "android", sessionKey, agentId: "writer" });
+  expect(listener).toHaveBeenCalledTimes(2);
+  expect(listener).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      detail: {
+        pluginId: "review",
+        panelId: "android",
+        sessionKey,
+        agentId: "writer",
+        open: false,
+      },
+    }),
+  );
+  expect(navigate).toHaveBeenCalledTimes(1);
   abort.abort();
   expect(() => host.ui.openPanel({ id: "android", sessionKey, agentId: "writer" })).toThrow(
+    "activation has ended",
+  );
+  expect(() => host.ui.closePanel({ id: "android", sessionKey, agentId: "writer" })).toThrow(
     "activation has ended",
   );
 });

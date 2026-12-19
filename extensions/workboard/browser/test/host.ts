@@ -121,6 +121,7 @@ export function createWorkboardTestHost() {
       isNavigationPinned: vi.fn(() => false),
       registerPanel: register("panel"),
       openPanel: vi.fn(),
+      closePanel: vi.fn(),
       registerAction: register("action"),
       registerAccessory: register("accessory"),
       registerWidget: register("widget"),

@@ -64,6 +64,7 @@ async function fixture() {
       isNavigationPinned: unused,
       registerPanel: unused,
       openPanel: unused,
+      closePanel: unused,
       registerAction: unused,
       registerAccessory: unused,
       registerWidget: unused,
