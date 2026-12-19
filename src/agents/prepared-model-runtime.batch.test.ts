@@ -16,6 +16,7 @@ import * as inlineProviderModels from "./embedded-agent-runner/model.inline-prov
 import * as legacyAuth from "./legacy-inherited-auth-dir.js";
 import { modelDefinition } from "./model-auth.fixtures.test-support.js";
 import * as configuredModels from "./model-selection-shared.js";
+import { getPreparedModelCatalogOwnerSnapshot } from "./prepared-model-catalog.js";
 import * as configuredScope from "./prepared-model-runtime.configured.js";
 import { PreparedModelRuntimePublicationSupersededError } from "./prepared-model-runtime.errors.js";
 import {
@@ -27,6 +28,7 @@ import {
   refreshPreparedModelRuntimeSnapshots,
   registerPreparedModelRuntimePublicationListener,
 } from "./prepared-model-runtime.js";
+import { withPreparedModelRuntimeReadBatch } from "./prepared-model-runtime.owner.js";
 import { getPreparedModelRuntimeStartupStatus } from "./prepared-model-runtime.startup-status.js";
 import { observeSettlement } from "./promise-settlement.test-support.js";
 import { AuthStorage } from "./sessions/auth-storage.js";
@@ -451,6 +453,37 @@ describe("prepared catalog source sharing", () => {
       };
       digests.mockClear();
       await refresh(config);
+      counts.push(
+        digests.mock.calls.filter(([value]) => typeof value === "string" && value.includes(marker))
+          .length,
+      );
+    }
+    expect(counts[0]).toBeGreaterThan(0);
+    expect(counts[1]).toBe(counts[0]);
+  });
+
+  it("hashes a fleet read's config once per batch, not once per agent", async () => {
+    const marker = "synthetic-fleet-read-hash-boundary";
+    using digests = vi.spyOn(cryptoDigest, "sha256Base64Url");
+
+    const counts: number[] = [];
+    for (const size of [8, 16]) {
+      mocks.configuredAgentIds = Array.from({ length: size }, (_, index) => `reader-${index}`);
+      const config: OpenClawConfig = {
+        agents: {
+          entries: Object.fromEntries(mocks.configuredAgentIds.map((id) => [id, { name: marker }])),
+        },
+      };
+      await refresh(config);
+      // A Gateway read carries a fresh, mutable copy of the same config, as sessions.list does.
+      const readConfig = structuredClone(config);
+      digests.mockClear();
+      const owners = withPreparedModelRuntimeReadBatch(() =>
+        mocks.configuredAgentIds.map((agentId) =>
+          getPreparedModelCatalogOwnerSnapshot({ agentId, config: readConfig, readOnly: true }),
+        ),
+      );
+      expect(owners.every(Boolean)).toBe(true);
       counts.push(
         digests.mock.calls.filter(([value]) => typeof value === "string" && value.includes(marker))
           .length,
