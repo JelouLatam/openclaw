@@ -292,6 +292,13 @@ export async function ensureCanonicalUserProfileForEmail(
     ),
   );
 }
+export async function createCanonicalUserProfileForEmail(
+  email: string,
+  displayName: string | null,
+  options: ProfileWriteOptions = {},
+) {
+  return unwrap(await write("userProfiles.create", { email, displayName }, options));
+}
 export async function ensureCanonicalEnterpriseGitHubProfile(
   principal: string,
   name: string,

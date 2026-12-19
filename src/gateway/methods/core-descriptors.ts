@@ -756,4 +756,5 @@ export const CORE_GATEWAY_METHOD_SPECS = [
   ["toolUsage.status", "tool-usage", "operator.admin", "2026.11"],
   ["toolUsage.import", "tool-usage", "operator.admin", "2026.11", CONTROL_PLANE_WRITE],
   ["toolUsage.reset", "tool-usage", "operator.admin", "2026.11", CONTROL_PLANE_WRITE],
+  ["users.create", "users", "operator.admin", "2026.11", PROFILE_DEPENDENT],
 ] as const satisfies readonly CoreGatewayMethodSpecRow[];

@@ -122,6 +122,14 @@ export const validateUsersMergeResult = createProtocolValidator(
   S.UsersMergeResultSchema,
   Checks.isUsersMergeResult,
 );
+export const validateUsersCreateParams = createProtocolValidator(
+  S.UsersCreateParamsSchema,
+  Checks.isUsersCreateParams,
+);
+export const validateUsersCreateResult = createProtocolValidator(
+  S.UsersCreateResultSchema,
+  Checks.isUsersCreateResult,
+);
 export const validateUsersLinkChannelIdentityParams = createProtocolValidator(
   S.UsersLinkChannelIdentityParamsSchema,
   Checks.isUsersLinkChannelIdentityParams,

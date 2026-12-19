@@ -92,6 +92,7 @@ import type {
 import { publishUserPreferencesChanged } from "./user-preference-events.js";
 import { prepareUserBackgroundAction, usersBackgroundHandlers } from "./users-background.js";
 import { usersChannelIdentityHandlers } from "./users-channel-identity.js";
+import { usersCreateHandlers } from "./users-create.js";
 import { prepareUserModelAccountAction } from "./users-model-account-access.js";
 import { usersPersonalFileHandlers } from "./users-personal-file.js";
 import {
@@ -381,6 +382,7 @@ export const usersHandlers: GatewayRequestHandlers = {
   ...usersPersonalFileHandlers,
   ...usersChannelIdentityHandlers,
   ...usersBackgroundHandlers,
+  ...usersCreateHandlers,
   "users.list": defineValidatedGatewayHandler(
     "users.list",
     validateUsersListParams,

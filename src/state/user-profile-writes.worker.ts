@@ -8,6 +8,7 @@ import {
 import { executeSqliteQuerySync, executeSqliteQueryTakeFirstSync } from "../infra/kysely-sync.js";
 import type { EngineConnection } from "../infra/sql-connection.js";
 import { deferSqlitePostCommitPublication } from "../infra/sqlite-post-commit.js";
+import { runSqliteReadSnapshotSync } from "../infra/sqlite-transaction.js";
 import {
   deferSqliteWorkerCommitReceipt,
   requestSqliteWorkerOperationAdmission,
@@ -17,11 +18,15 @@ import {
   USER_PROFILE_AVATAR_MIME_TYPES,
 } from "../shared/avatar-limits.js";
 import { tableHasColumn } from "./openclaw-state-db-schema-helpers.js";
+import { openOpenClawStateDatabase } from "./openclaw-state-db.js";
 import { CHANNEL_IDENTITY_PROVIDER } from "./user-channel-identities.js";
 import type { UserGitHubConnectionCommit } from "./user-github-connections.types.js";
 import { ensureUserPreferencesSchema } from "./user-preferences.store.js";
 import { assertProfilesAreNotDelegated } from "./user-profile-delegation.worker.js";
-import { normalizeProfileEmail as normalizeEmail } from "./user-profile-email.kernel.js";
+import {
+  ensureProfileForEmailInDatabase,
+  normalizeProfileEmail as normalizeEmail,
+} from "./user-profile-email.kernel.js";
 import { publishUserProfileAuthorityChange } from "./user-profile-events.js";
 import {
   applyVerifiedGitHubIdentity,
@@ -402,6 +407,55 @@ export function mergeProfiles(
     },
     options,
     { operationLabel: "user-profiles.merge" },
+  );
+}
+
+/**
+ * Administration pre-creates the exact profile a later login with this email resolves to.
+ * An existing alias is returned unchanged.
+ */
+export function createProfileForEmail(
+  email: string,
+  displayName: string | null,
+  options: UserProfileMutationOptions = {},
+): { profile: UserProfileListItem; created: boolean } {
+  const normalizedEmail = normalizeEmail(email);
+  ensureUserProfilesSchema(options);
+  const { db: reader } = openOpenClawStateDatabase(options);
+  const selectExistingProfile = (database: EngineConnection) => {
+    const alias = selectUserProfileEmailAlias(database, normalizedEmail);
+    if (!alias) {
+      return undefined;
+    }
+    const profile = requireResolvedUserProfileMetadataById(database, alias.profile_id);
+    if (alias.profile_id === GATEWAY_OWNER_PROFILE_ID || profile.id === GATEWAY_OWNER_PROFILE_ID) {
+      throw new UserProfileOwnerError("merge");
+    }
+    return selectUserProfileListItemById(database, profile.id);
+  };
+  // Keep alias and merge-head reads coherent without taking writer admission.
+  const found = runSqliteReadSnapshotSync(reader, () => selectExistingProfile(reader));
+  if (found) {
+    return { profile: found, created: false };
+  }
+  const now = Date.now();
+  return runUserProfileWriteTransaction(
+    ({ db }) => {
+      const existing = selectExistingProfile(db);
+      if (existing) {
+        return { profile: existing, created: false };
+      }
+      const profile = ensureProfileForEmailInDatabase(
+        db,
+        normalizedEmail,
+        normalizeInitialDisplayName(displayName),
+        now,
+        options.mutation,
+      );
+      return { profile: selectUserProfileListItemById(db, profile.id), created: true };
+    },
+    options,
+    { operationLabel: "user-profiles.create" },
   );
 }
 

@@ -33,6 +33,7 @@ import {
   unlinkOpenClawIdUserProfile,
 } from "./user-profile-openclaw-id.worker.js";
 import {
+  createProfileForEmail,
   createUserProfileWriteOperation,
   linkEmail,
   mergeProfiles,
@@ -129,6 +130,11 @@ const userProfileWriteOperations = {
         ...owned,
         expectedGitHubAccountId: input.expectedGitHubAccountId,
       }),
+  ),
+  "userProfiles.create": createUserProfileWriteOperation(
+    "userProfiles.create",
+    (input: { email: string; displayName: string | null }, owned) =>
+      createProfileForEmail(input.email, input.displayName, owned),
   ),
   "userProfiles.ensureEnterpriseGitHub": createUserProfileWriteOperation(
     "userProfiles.ensureEnterpriseGitHub",
