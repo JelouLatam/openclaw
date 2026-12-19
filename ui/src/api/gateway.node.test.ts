@@ -57,6 +57,7 @@ type DeviceIdentity = { deviceId: string; privateKey: string; publicKey: string 
 const CONTROL_UI_OPERATOR_SCOPES = [
   "operator.admin",
   "operator.read",
+  "operator.sessions.write",
   "operator.write",
   "operator.approvals",
   "operator.questions",

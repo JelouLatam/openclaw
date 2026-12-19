@@ -24,6 +24,7 @@ export type ControlUiBootstrapProfileHint = typeof CONTROL_UI_OWNER_BOOTSTRAP_PR
 export const CONTROL_UI_OPERATOR_SCOPES = [
   "operator.admin",
   "operator.read",
+  "operator.sessions.write",
   "operator.write",
   "operator.approvals",
   "operator.questions",
