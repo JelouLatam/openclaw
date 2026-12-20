@@ -257,18 +257,23 @@ export abstract class ChatPaneSessionCreation extends ChatPaneRetainedPresentati
     const previousSessionKey = state.sessionKey;
     const expiredIncognito = isExpiredIncognitoSession(state);
     const preservesBoard =
-      harnessUpdateSummary === undefined && !expiredIncognito && this.resolveBoardView().hasBoard;
+      harnessUpdateSummary === undefined &&
+      !this.rootNewSession &&
+      !expiredIncognito &&
+      this.resolveBoardView().hasBoard;
     const createParams = {
       ...(expiredIncognito
         ? { incognito: true as const }
-        : { currentSessionKey: previousSessionKey }),
+        : this.rootNewSession
+          ? {}
+          : { currentSessionKey: previousSessionKey }),
       agentId:
         scopedAgentParamsForSession(state, previousSessionKey).agentId ??
         resolveAgentIdFromSessionKey(previousSessionKey),
     };
     const createRequestParams = {
       ...resolveSessionCreateParams(
-        expiredIncognito ? undefined : previousSessionKey,
+        createParams.currentSessionKey,
         createParams.agentId,
       ),
       ...(expiredIncognito ? { incognito: true } : {}),
@@ -349,7 +354,17 @@ export abstract class ChatPaneSessionCreation extends ChatPaneRetainedPresentati
         isCurrent,
         paneId: this.paneId,
         confirmReset: () => this.confirmConversationReset(),
-        onSessionChange: (key) => this.onPaneSessionChange?.(this.paneId, key),
+        onSessionChange: (key) => {
+          const accepted = this.onPaneSessionChange?.(this.paneId, key);
+          if (accepted !== false && this.inputRegion === "page") {
+            this.element.ownerDocument.dispatchEvent(
+              new CustomEvent("openclaw-chat-session-created", {
+                detail: { agentId: createParams.agentId, previousSessionKey, nextSessionKey: key },
+              }),
+            );
+          }
+          return accepted;
+        },
       });
     } catch (error) {
       if (isCurrent() && state.sessionKey === previousSessionKey) {
