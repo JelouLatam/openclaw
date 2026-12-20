@@ -2493,7 +2493,7 @@
     "linkedom": "0.18.14",
     "minimatch": "10.2.6",
     "node-edge-tts": "1.2.12",
-    "npm": "12.2.1",
+    "npm": "12.2.3",
     "openai": "7.47.0",
     "p-limit": "7.3.3",
     "p-map": "7.1.1",
@@ -2505,13 +2505,13 @@
     "qrcode": "1.5.4",
     "rastermill": "0.4.1",
     "semver": "7.8.5",
-    "tar": "7.5.22",
+    "tar": "7.5.24",
     "tslog": "5.4.0",
     "typebox": "1.4.3",
     "undici": "8.12.3",
     "web-push": "3.6.7",
     "web-tree-sitter": "0.27.1",
-    "ws": "8.22.0",
+    "ws": "8.23.0",
     "yaml": "2.9.1",
     "zod": "4.6.7",
     "zod-to-json-schema": "3.25.2"
@@ -2582,5 +2582,5 @@
   "engines": {
     "node": ">=24.16.0 <25 || >=26.1.0"
   },
-  "packageManager": "pnpm@12.15.0+sha512.b3951d6d6ff4a9f13dc7cf56cd28d2b8eb37dbcc9c68e52e1e1191873ea9f82a017287ab50baadc5ccc494f036c67c0e47eb13608c2fa36f47711b61ea128e61"
+  "packageManager": "pnpm@12.25.0+sha512.5ae84b4f20b22cdce716e887766b1bf019275115c85ea9bb668b788af35c100ce737d07ad427f1425a47c165ec8500c6635cfb68f9eeb71691dc885d4800ddf1"
 }

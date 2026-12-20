@@ -194,7 +194,10 @@ RUN if grep -qx 'qa-lab' /tmp/openclaw-selected-plugin-dirs; then \
 FROM build AS runtime-build-output
 ARG OPENCLAW_BUNDLED_PLUGIN_DIR
 RUN rm -rf node_modules ui/node_modules && \
-    find packages "${OPENCLAW_BUNDLED_PLUGIN_DIR}" -name node_modules -prune -exec rm -rf {} +
+    find packages "${OPENCLAW_BUNDLED_PLUGIN_DIR}" -name node_modules -prune -exec rm -rf {} + && \
+    if ! grep -qx 'qa-lab' /tmp/openclaw-selected-plugin-dirs; then \
+      rm -rf qa && mkdir qa; \
+    fi
 
 # Inherit production dependencies instead of copying their full tree again.
 # The build overlay also carries the stamped release package.json.
@@ -299,7 +302,7 @@ RUN --mount=type=cache,id=openclaw-trixie-apt-cache,target=/var/cache/apt,sharin
 # Keep npm as an operator-facing capability while replacing the base image's
 # bundled CLI dependency tree with the current release. The published package
 # omits its dev tools, so hide their metadata during the script-free refresh.
-RUN npm install --global npm@latest && \
+RUN npm install --global npm@12.2.3 && \
     npm_dir="$(npm root --global)/npm" && \
     cp "$npm_dir/package.json" /tmp/npm-package.json && \
     node -e 'const fs = require("node:fs"); const file = process.argv[1]; const packageJson = JSON.parse(fs.readFileSync(file, "utf8")); delete packageJson.devDependencies; fs.writeFileSync(file, `${JSON.stringify(packageJson, null, 2)}\n`);' "$npm_dir/package.json" && \

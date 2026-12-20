@@ -72,16 +72,19 @@ overrides:
   fast-uri: 4.2.3
   follow-redirects: 1.16.2
   defu: 6.1.7
+  "dompurify@3": 3.5.0
   fast-xml-parser: 5.11.2
   request: "npm:@cypress/request@4.0.1"
   request-promise: "npm:@cypress/request-promise@5.0.0"
   basic-ftp: 6.2.3
   brace-expansion: 5.0.12
+  "cross-spawn@7": 7.1.1
   # GHSA-68fv-2mgg-jv7q: source-map-js <1.2.2 event-loop DoS (via css-tree).
   source-map-js: 1.2.2
   file-type: 22.3.0
   form-data: 4.0.6
   ip-address: 10.7.5
+  "joi@18": 18.3.1
   # Keep mail authentication on the corrected address parser; mailparser is already newer.
   "mailauth@7.3.1>nodemailer": 10.1.4
   minimatch: 10.2.6
@@ -90,7 +93,7 @@ overrides:
   qs: 6.17.1
   node-domexception: "npm:@nolyfill/domexception@1.0.28"
   typebox: 1.4.3
-  tar: 7.5.22
+  tar: 7.5.24
   tough-cookie: 6.0.2
   "tsdown>rolldown-plugin-dts": 0.28.8
   # Keep both Lit analyzers on the same classic compiler until they support native TS7.
@@ -98,7 +101,9 @@ overrides:
   "zca-js@2.2.0>tough-cookie": 6.0.2
   yauzl: 3.4.0
   protobufjs: 8.8.1
+  "undici@8": 8.12.3
   uuid: 14.0.3
+  "ws@8": 8.23.0
 
 allowBuilds:
   onnxruntime-node: false
@@ -142,7 +147,7 @@ patchedDependencies:
   "@openclaw/crabline@0.2.0": patches/@openclaw__crabline@0.2.0.patch
   playwright-core@1.64.1: patches/playwright-core@1.64.1.patch
   minizlib@3.1.0: patches/minizlib@3.1.0.patch
-  tar@7.5.22: patches/tar@7.5.22.patch
+  tar@7.5.24: patches/tar@7.5.24.patch
   "baileys@7.0.0-rc14": patches/baileys@7.0.0-rc14.patch
   "matrix-js-sdk@44.0.0": patches/matrix-js-sdk@44.0.0.patch
   "@novnc/novnc@1.7.0": patches/@novnc__novnc@1.7.0.patch
