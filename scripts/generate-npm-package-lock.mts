@@ -1148,6 +1148,18 @@ const NPM_BUNDLED_DEPENDENCY_POLICIES = new Map<
       ]),
     },
   ],
+  [
+    "12.2.3",
+    {
+      allowMissingBundleMarker: false,
+      // npm ships these copies inside its tarball. The lock checker separately
+      // verifies their identities against the pnpm-locked archive.
+      exceptions: new Map([
+        ["node_modules/npm/node_modules/minimatch", "10.2.5"],
+        ["node_modules/npm/node_modules/tar", "7.5.22"],
+      ]),
+    },
+  ],
 ]);
 
 function isApprovedNpmBundledDependency(packages: UnknownRecord, lockPath: string) {
