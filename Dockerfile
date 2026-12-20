@@ -15,9 +15,9 @@ ARG OPENCLAW_BUNDLED_PLUGIN_DIR=extensions
 ARG OPENCLAW_DOCKER_BUILD_NODE_OPTIONS="--max-old-space-size=8192"
 ARG OPENCLAW_DOCKER_BUILD_TSDOWN_MAX_OLD_SPACE_MB=""
 ARG OPENCLAW_DOCKER_BUILD_SKIP_DTS=1
-ARG OPENCLAW_NODE_TRIXIE_IMAGE="docker.io/library/node:24.22.1-trixie@sha256:e8bc2eedd0e82fb45a4d9a68aff03d1fbe478fc5794a67d7dc06b72a2caaa2ec"
-ARG OPENCLAW_NODE_TRIXIE_SLIM_IMAGE="docker.io/library/node:24.22.1-trixie-slim@sha256:43b9ba1142b8dcf33fa8f922ca1be85714adc444e0586c7cf7726daaeabc1bea"
-ARG OPENCLAW_NODE_TRIXIE_SLIM_DIGEST="sha256:43b9ba1142b8dcf33fa8f922ca1be85714adc444e0586c7cf7726daaeabc1bea"
+ARG OPENCLAW_NODE_TRIXIE_IMAGE="docker.io/library/node:24.24.0-trixie@sha256:d1ad65ef0c4244223de9fb5fb5752cf756231585484fd1de67e1d66e156ca4c5"
+ARG OPENCLAW_NODE_TRIXIE_SLIM_IMAGE="docker.io/library/node:24.24.0-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6"
+ARG OPENCLAW_NODE_TRIXIE_SLIM_DIGEST="sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6"
 # Keep in sync with .github/actions/setup-node-env/action.yml and seed-bun-from-image.mjs.
 # To update: docker buildx imagetools inspect docker.io/oven/bun:<version> and use the manifest-list digest.
 ARG OPENCLAW_BUN_IMAGE="docker.io/oven/bun:1.4.4@sha256:1d22548f177f4ff38e0c15baa3c2c46c6c2060ba2d1bc573bb4720b407548f1d"
@@ -259,7 +259,7 @@ FROM ${OPENCLAW_RUNTIME_ASSETS} AS selected-runtime-assets
 # ── Runtime base image ──────────────────────────────────────────
 FROM ${OPENCLAW_NODE_TRIXIE_SLIM_IMAGE} AS base-runtime
 ARG OPENCLAW_NODE_TRIXIE_SLIM_DIGEST
-LABEL org.opencontainers.image.base.name="docker.io/library/node:24.22.1-trixie-slim" \
+LABEL org.opencontainers.image.base.name="docker.io/library/node:24.24.0-trixie-slim" \
   org.opencontainers.image.base.digest="${OPENCLAW_NODE_TRIXIE_SLIM_DIGEST}"
 
 # ── Stage 3: Runtime ────────────────────────────────────────────
@@ -394,9 +394,9 @@ RUN --mount=type=cache,id=openclaw-trixie-apt-cache,target=/var/cache/apt,sharin
     fi
 
 # Optionally install Chromium distributions for browser automation.
-# Legacy 1 keeps full Chromium and headless shell; explicit chromium or
-# headless-shell installs only that distribution; managed shell use requires an
-# explicit executablePath on a separate headless browser profile.
+# The Jelou browser variant (1) uses the patched Chrome Stable package on
+# amd64 and arm64. Keep upstream's explicit Playwright distribution options
+# for development. A headless-shell profile needs an explicit executablePath.
 # Must run after node_modules COPY so playwright-core is available.
 ARG OPENCLAW_INSTALL_BROWSER=""
 ENV PLAYWRIGHT_BROWSERS_PATH=/home/node/.cache/ms-playwright
@@ -405,7 +405,26 @@ RUN --mount=type=cache,id=openclaw-trixie-apt-cache,target=/var/cache/apt,sharin
     set -eu; \
     case "$OPENCLAW_INSTALL_BROWSER" in \
       ""|0) exit 0 ;; \
-      1) set -- ;; \
+      1) \
+        version=159.0.8154.112; \
+        arch="$(dpkg --print-architecture)"; \
+        case "$arch" in \
+          amd64) digest=41145cd1d7b45a1e6138cb5dd57af3ceadd500693c011638c9befc8be8cede84 ;; \
+          arm64) digest=532edb79c34742f2c1a474581ac519c0bcb9fa0a9428e69aa581334e52646d5b ;; \
+          *) echo "Chrome Stable is unavailable for $arch" >&2; exit 1 ;; \
+        esac; \
+        curl -fsSL --retry 3 --connect-timeout 20 --max-time 180 \
+          "https://dl.google.com/linux/chrome/deb/pool/main/g/google-chrome-stable/google-chrome-stable_${version}-1_${arch}.deb" \
+          -o /tmp/google-chrome-stable.deb; \
+        printf "%s  %s\n" "$digest" /tmp/google-chrome-stable.deb | sha256sum -c -; \
+        printf 'repo_add_once="false"\n' > /etc/default/google-chrome; \
+        apt-get update; \
+        DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /tmp/google-chrome-stable.deb xvfb xauth; \
+        rm /tmp/google-chrome-stable.deb; \
+        chrome_reported="$(google-chrome-stable --version)"; \
+        printf '%s\n' "$chrome_reported"; \
+        test "$(printf '%s' "$chrome_reported" | sed 's/[[:space:]]*$//')" = "Google Chrome $version"; \
+        exit 0 ;; \
       chromium) set -- --no-shell ;; \
       headless-shell) set -- --only-shell ;; \
       *) echo 'OPENCLAW_INSTALL_BROWSER must be empty, 0, 1, chromium, or headless-shell' >&2; exit 1 ;; \

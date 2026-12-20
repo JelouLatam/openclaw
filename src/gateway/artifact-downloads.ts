@@ -23,6 +23,7 @@ import {
   encodeImageThumbnail,
   resolveManagedImageThumbnail,
 } from "./managed-image-thumbnail-cache.js";
+import { allowProfileReadArtifact } from "./profile-read-meter.js";
 import type { GatewayClient } from "./server-methods/types.js";
 
 /** The RPC chooses and authorizes the resource; HTTP never accepts a replacement query. */
@@ -134,6 +135,17 @@ export async function handleArtifactDownloadHttpRequest(
     return true;
   }
   const { artifact, response, body } = prepared;
+  const bytes =
+    req.method === "HEAD" || response.kind === "not-modified"
+      ? 0
+      : prepared.stream
+        ? response.contentLength
+        : (body?.byteLength ?? 0);
+  if (!allowProfileReadArtifact(client, bytes)) {
+    res.writeHead(429, { "cache-control": "private, no-store", "retry-after": "60" });
+    res.end();
+    return true;
+  }
   const mime = normalizeMimeType(artifact.mimeType);
   const contentType =
     mime && /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i.test(mime)

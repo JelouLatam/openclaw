@@ -42,7 +42,7 @@ export type WsOriginCheckMetrics = {
 
 type WsSendResult =
   // In-process bootstrap responses have no encoded frame.
-  | { kind: "sent"; bytes?: number }
+  | { kind: "sent"; bytes?: number; profileReadError?: ResponseFrame["error"] }
   | { kind: "unavailable" }
   | { kind: "serialization"; error: unknown };
 

@@ -227,6 +227,7 @@ export abstract class ChatPaneStateOwner {
   // Empty means unresolved route data: boot on the page state's default session
   // without canonicalizing until the container supplies a real key.
   sessionKey = "";
+  rootNewSession = false;
   // This session-keyed pane retains its initial skeleton through URL canonicalization.
   routeLoadingSkeleton = false;
   routeResolutionPending = false;

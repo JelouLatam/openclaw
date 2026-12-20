@@ -42,6 +42,7 @@ import {
   recordOpenClawIdTunnelActivity,
 } from "../../openclaw-id/tunnel-principal.js";
 import { hasCurrentGatewayOperatorAccess } from "../../operator-access-policy.js";
+import { markProfileRead } from "../../profile-read-meter.js";
 import { onOperatorRolePolicyChanged } from "../../operator-role-policy.js";
 import { bindWebSocketRequestMutationAuthority } from "../../server-methods/session-mutation-guards.js";
 import type { GatewayRequestEntry } from "../../server-request-entry.js";
@@ -388,7 +389,15 @@ export function createGatewayAuthenticatedRequestDispatcher(params: {
         try {
           let responseOk = ok;
           let responseError = error;
-          let sendResult = sendResponse({ type: "res", id: req.id, ok, payload, error });
+          const frame: ResponseFrame = { type: "res", id: req.id, ok, payload, error };
+          if (sendResponse === send) {
+            markProfileRead(frame, client, req.method, getMethodRegistry?.()?.getScope(req.method));
+          }
+          let sendResult = sendResponse(frame);
+          if (sendResult.kind === "sent" && sendResult.profileReadError) {
+            responseOk = false;
+            responseError = sendResult.profileReadError;
+          }
           if (sendResult.kind === "serialization") {
             const detail = formatForLog(sendResult.error);
             logGateway.error(`response serialization failed method=${req.method}: ${detail}`);
