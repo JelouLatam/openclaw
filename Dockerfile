@@ -421,7 +421,9 @@ RUN --mount=type=cache,id=openclaw-trixie-apt-cache,target=/var/cache/apt,sharin
         apt-get update; \
         DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /tmp/google-chrome-stable.deb xvfb xauth; \
         rm /tmp/google-chrome-stable.deb; \
-        test "$(google-chrome-stable --version)" = "Google Chrome $version"; \
+        chrome_reported="$(google-chrome-stable --version)"; \
+        printf '%s\n' "$chrome_reported"; \
+        test "$(printf '%s' "$chrome_reported" | sed 's/[[:space:]]*$//')" = "Google Chrome $version"; \
         exit 0 ;; \
       chromium) set -- --no-shell ;; \
       headless-shell) set -- --only-shell ;; \
