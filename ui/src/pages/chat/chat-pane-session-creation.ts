@@ -272,10 +272,7 @@ export abstract class ChatPaneSessionCreation extends ChatPaneRetainedPresentati
         resolveAgentIdFromSessionKey(previousSessionKey),
     };
     const createRequestParams = {
-      ...resolveSessionCreateParams(
-        createParams.currentSessionKey,
-        createParams.agentId,
-      ),
+      ...resolveSessionCreateParams(createParams.currentSessionKey, createParams.agentId),
       ...(expiredIncognito ? { incognito: true } : {}),
     };
     const readCreateAccess = () =>

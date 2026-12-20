@@ -413,7 +413,7 @@ RUN --mount=type=cache,id=openclaw-trixie-apt-cache,target=/var/cache/apt,sharin
           arm64) digest=532edb79c34742f2c1a474581ac519c0bcb9fa0a9428e69aa581334e52646d5b ;; \
           *) echo "Chrome Stable is unavailable for $arch" >&2; exit 1 ;; \
         esac; \
-        curl -fsSL --retry 3 \
+        curl -fsSL --retry 3 --connect-timeout 20 --max-time 180 \
           "https://dl.google.com/linux/chrome/deb/pool/main/g/google-chrome-stable/google-chrome-stable_${version}-1_${arch}.deb" \
           -o /tmp/google-chrome-stable.deb; \
         printf "%s  %s\n" "$digest" /tmp/google-chrome-stable.deb | sha256sum -c -; \

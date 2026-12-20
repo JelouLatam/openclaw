@@ -135,7 +135,12 @@ export async function handleArtifactDownloadHttpRequest(
     return true;
   }
   const { artifact, response, body } = prepared;
-  const bytes = prepared.stream ? response.contentLength : (body?.byteLength ?? 0);
+  const bytes =
+    req.method === "HEAD" || response.kind === "not-modified"
+      ? 0
+      : prepared.stream
+        ? response.contentLength
+        : (body?.byteLength ?? 0);
   if (!allowProfileReadArtifact(client, bytes)) {
     res.writeHead(429, { "cache-control": "private, no-store", "retry-after": "60" });
     res.end();
