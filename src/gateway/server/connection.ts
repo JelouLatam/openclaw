@@ -27,6 +27,7 @@ import {
   reconcileClientPluginNodeCapabilities,
   type PluginNodeCapabilitySurface,
 } from "../plugin-node-capability.js";
+import { profileReadRejection } from "../profile-read-meter.js";
 import { serializeGatewayFrame, type SerializedGatewayFrame } from "../serialized-json.js";
 import { MAX_BUFFERED_BYTES, WEBSOCKET_OPEN_READY_STATE } from "../server-constants.js";
 import type { GatewayRequestContext } from "../server-methods/types.js";
@@ -307,14 +308,20 @@ export function attachGatewayConnection(params: AttachGatewayConnectionParams) {
     } catch (error) {
       return { kind: "serialization", error } as const;
     }
+    const frame = asOptionalRecord(obj);
+    const profileReadError = frame && profileReadRejection(frame, encoded.byteLength);
+    if (profileReadError) {
+      encoded = Buffer.from(
+        JSON.stringify({ type: "res", id: frame?.id, ok: false, error: profileReadError }),
+      );
+    }
     try {
       const wireBytes = socket.send(encoded, { binary: false });
       const bytes = encoded.byteLength;
-      const frame = asOptionalRecord(obj);
       if (frame?.type === "event" && typeof frame.event === "string") {
         socket.recordEventSent?.(frame.event, encoded, undefined, undefined, wireBytes);
       }
-      return { kind: "sent", bytes } as const;
+      return { kind: "sent", bytes, profileReadError } as const;
     } catch {
       socket.terminate();
       retireConnection();

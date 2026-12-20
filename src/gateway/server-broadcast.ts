@@ -14,6 +14,7 @@ import { projectHealthSummary } from "./health/presentation.js";
 import type { HealthSummary } from "./health/types.js";
 import { ADMIN_SCOPE, QUESTIONS_SCOPE, READ_SCOPE, WRITE_SCOPE } from "./operator-scopes.js";
 import { acceptsPresenceDeltas, preparePresenceDelivery } from "./presence-delivery.js";
+import { allowProfileReadEvent } from "./profile-read-meter.js";
 import { SerializedGatewayFrame } from "./serialized-json.js";
 import {
   createGatewayLiveTextDelivery,
@@ -668,6 +669,9 @@ export function createGatewayBroadcaster(params: {
           code: 4001,
           message: "gateway policy changed",
         });
+        continue;
+      }
+      if (!allowProfileReadEvent(c, event, frame.byteLength)) {
         continue;
       }
       clientSeq.set(c, nextSeq);
