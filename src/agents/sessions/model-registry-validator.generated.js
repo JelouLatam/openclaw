@@ -413,7 +413,11 @@ var isModelsConfig = (() => {
                         (unique_10.thinkingLevelMap.max === void 0 ||
                           !("max" in unique_10.thinkingLevelMap) ||
                           typeof unique_10.thinkingLevelMap.max == "string" ||
-                          unique_10.thinkingLevelMap.max === null))) &&
+                          unique_10.thinkingLevelMap.max === null) &&
+                        (unique_10.thinkingLevelMap.ultra === void 0 ||
+                          !("ultra" in unique_10.thinkingLevelMap) ||
+                          typeof unique_10.thinkingLevelMap.ultra == "string" ||
+                          unique_10.thinkingLevelMap.ultra === null))) &&
                     (unique_10.input === void 0 ||
                       !("input" in unique_10) ||
                       (Array.isArray(unique_10.input) &&
