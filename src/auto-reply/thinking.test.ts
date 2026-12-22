@@ -344,6 +344,38 @@ describe("Ultra provider boundary", () => {
     expect(resolveThinkingSelectionForModel(params).requestedLevel).not.toBe("ultra");
   });
 
+  it.each(["openclaw", "auto", "claude-cli", "codex"])(
+    "withholds Ultra on %s when the model map excludes it",
+    (agentRuntime) => {
+      mocks.profile.mockReturnValue({ levels: [{ id: "high" }, { id: "xhigh" }, { id: "ultra" }] });
+      const params = {
+        ...thinkingModel({ reasoning: true, thinkingLevelMap: { ultra: null } }),
+        agentRuntime,
+      };
+      expect(resolveThinkingProfile(params).levels.map(({ id }) => id)).toEqual(["high", "xhigh"]);
+      expect(resolveThinkingSelectionForModel({ ...params, level: "ultra" })).toEqual({
+        requestedLevel: "ultra",
+        level: "xhigh",
+        supported: false,
+      });
+    },
+  );
+
+  it("withholds an Ultra effort that the catalog row declares when its map excludes it", () => {
+    mocks.profile.mockReturnValue(undefined);
+    const compat = { supportedReasoningEfforts: ["xhigh", "ultra"] };
+    const levels = (thinkingLevelMap?: ThinkingCatalogEntry["thinkingLevelMap"]) => {
+      const { provider, model, catalog } = thinkingModel({
+        reasoning: true,
+        compat,
+        thinkingLevelMap,
+      });
+      return listThinkingLevels(provider, model, catalog);
+    };
+    expect(levels()).toEqual([...baseLevels, "xhigh", "ultra"]);
+    expect(levels({ ultra: null })).toEqual([...baseLevels, "xhigh"]);
+  });
+
   it("boosts nonreasoning models only in the host harness", () => {
     const params = { ...thinkingModel({ reasoning: false }), agentRuntime: "openclaw" };
     expect(resolveThinkingSelectionForModel({ ...params, level: "ultra" }).level).toBe("ultra");

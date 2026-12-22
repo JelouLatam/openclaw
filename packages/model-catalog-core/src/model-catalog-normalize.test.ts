@@ -168,7 +168,7 @@ it("normalizes model selections, lists, prices and safe headers", () => {
         windows[0],
       ],
       contextWindowDefault: " 1m ",
-      thinkingLevelMap: { off: null, minimal: " low ", max: "max", adaptive: "high" },
+      thinkingLevelMap: { off: null, minimal: " low ", max: "max", ultra: null, adaptive: "high" },
       replaces: [" old ", ""],
       tags: [" default ", ""],
       headers: Object.fromEntries([
@@ -188,7 +188,7 @@ it("normalizes model selections, lists, prices and safe headers", () => {
       input: ["text", "image", "video", "document"],
       contextWindows: windows,
       contextWindowDefault: "1m",
-      thinkingLevelMap: { off: null, minimal: "low", max: "max" },
+      thinkingLevelMap: { off: null, minimal: "low", max: "max", ultra: null },
       replaces: ["old"],
       tags: ["default"],
       headers: { x: "safe" },

@@ -1,7 +1,7 @@
-import { MODEL_CATALOG_THINKING_LEVELS } from "@openclaw/model-catalog-core/model-catalog-types";
+import { MODEL_CATALOG_THINKING_LEVEL_MAP_KEYS } from "@openclaw/model-catalog-core/model-catalog-types";
 import { z } from "zod";
 import { isNativeRuntimeEndpoint } from "./native-runtime-transport.js";
-const ThinkingSchema = z.enum(MODEL_CATALOG_THINKING_LEVELS);
+const ThinkingSchema = z.enum(MODEL_CATALOG_THINKING_LEVEL_MAP_KEYS);
 export const NativeRuntimeIdentifier = z.string().trim().min(1).max(256);
 const provider = NativeRuntimeIdentifier.refine(
   (value) => !value.includes("/"),

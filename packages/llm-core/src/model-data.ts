@@ -37,7 +37,12 @@ export const MODEL_DATA_THINKING_LEVELS = [
 ] as const;
 
 export type ModelDataThinkingLevel = (typeof MODEL_DATA_THINKING_LEVELS)[number];
-export type ModelDataThinkingLevelMap = Partial<Record<ModelDataThinkingLevel, string | null>>;
+/** Ultra is a harness mode, not a provider effort: only a `null` exclusion has an effect. */
+export const MODEL_DATA_THINKING_LEVEL_MAP_KEYS = [...MODEL_DATA_THINKING_LEVELS, "ultra"] as const;
+
+export type ModelDataThinkingLevelMap = Partial<
+  Record<(typeof MODEL_DATA_THINKING_LEVEL_MAP_KEYS)[number], string | null>
+>;
 
 export type ModelDataImageInputConfig = {
   /** Provider-documented maximum encoded image payload size. */

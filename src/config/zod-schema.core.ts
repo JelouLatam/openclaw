@@ -241,6 +241,8 @@ const ThinkingLevelMapSchema = z.strictObject({
   high: ThinkingLevelMapValueSchema.optional(),
   xhigh: ThinkingLevelMapValueSchema.optional(),
   max: ThinkingLevelMapValueSchema.optional(),
+  // Harness mode, not a provider effort: only a `null` exclusion has an effect.
+  ultra: ThinkingLevelMapValueSchema.optional(),
 });
 
 const ModelDefinitionSchema = z.strictObject({

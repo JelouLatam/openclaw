@@ -5,7 +5,7 @@ import {
   MODEL_CATALOG_INPUTS,
   MODEL_CATALOG_MAX_CONTEXT_WINDOWS,
   MODEL_CATALOG_STATUSES,
-  MODEL_CATALOG_THINKING_LEVELS,
+  MODEL_CATALOG_THINKING_LEVEL_MAP_KEYS,
 } from "./model-catalog-types.js";
 import type { ModelCatalogModel, ModelCatalogProvider } from "./model-catalog-types.js";
 import { ModelInferenceCapabilitiesSchema } from "./model-inference-capabilities.js";
@@ -67,7 +67,7 @@ const modelFieldsSchema = z.object({
   parameterCount: z.number().int().positive().optional(),
   maxTokens: z.number().finite().positive().optional(),
   thinkingLevelMap: z
-    .partialRecord(z.enum(MODEL_CATALOG_THINKING_LEVELS), z.string().nullable())
+    .partialRecord(z.enum(MODEL_CATALOG_THINKING_LEVEL_MAP_KEYS), z.string().nullable())
     .optional(),
   cost: costSchema.optional(),
   compat: z.record(z.string(), z.unknown()).optional(),

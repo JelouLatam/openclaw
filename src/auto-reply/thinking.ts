@@ -145,7 +145,7 @@ function normalizeThinkingProfile(
       label: normalizeOptionalString(raw.label) ?? id,
       rank: Number.isFinite(raw.rank) ? (raw.rank as number) : THINKING_LEVEL_RANKS[id],
     };
-    if (id === "adaptive" || id === "ultra" || thinkingLevelMap?.[id] !== null) {
+    if (id === "adaptive" || thinkingLevelMap?.[id] !== null) {
       byId.set(id, level);
     }
   }
@@ -198,9 +198,9 @@ function appendCatalogAdvancedThinkingLevels(
   }
   for (const level of compat?.supportedReasoningEfforts ?? []) {
     if (
-      level === "ultra" ||
-      ((level === "adaptive" || level === "xhigh" || level === "max") &&
-        (level === "adaptive" || thinkingLevelMap?.[level] !== null))
+      level === "adaptive" ||
+      ((level === "xhigh" || level === "max" || level === "ultra") &&
+        thinkingLevelMap?.[level] !== null)
     ) {
       appendProfileLevel(profile, level);
     }
@@ -310,9 +310,16 @@ function resolveModelThinkingProfile(params: ThinkingProfileParams): ResolvedThi
   );
 }
 
-/** Ultra is a harness mode, independent of a model's native reasoning controls. */
+/**
+ * Ultra is a harness mode, independent of a model's native reasoning controls.
+ * `thinkingLevelMap.ultra: null` on the model row withholds it.
+ */
 export function resolveThinkingProfile(params: ThinkingProfileParams): ResolvedThinkingProfile {
-  const profile = resolveModelThinkingProfile(params);
+  const candidate = resolveThinkingCatalogEntry(params);
+  const profile = resolveModelThinkingProfile({ ...params, catalogResolver: () => candidate });
+  if (candidate?.thinkingLevelMap?.ultra === null) {
+    return profile;
+  }
   const runtime = normalizeOptionalLowercaseString(params.agentRuntime);
   const hostUltra = runtime === "openclaw" || runtime === "auto" || runtime === "claude-cli";
   // Codex owns Ultra inference and cannot omit effort for an empty native ladder.
