@@ -164,6 +164,7 @@ describe("config schema regressions", () => {
                     high: "high",
                     xhigh: null,
                     max: null,
+                    ultra: null,
                   },
                 },
               ],

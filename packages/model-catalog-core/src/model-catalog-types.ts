@@ -2,6 +2,7 @@ import { asOptionalRecord } from "@openclaw/normalization-core/record-coerce";
 import {
   MODEL_DATA_APIS,
   MODEL_DATA_THINKING_FORMATS,
+  MODEL_DATA_THINKING_LEVEL_MAP_KEYS,
   MODEL_DATA_THINKING_LEVELS,
   type ModelDataCostRates,
   type ModelDataImageInputConfig,
@@ -148,6 +149,9 @@ export function normalizeModelFamily(value: unknown): string | undefined {
 export const MODEL_CATALOG_INPUTS = ["text", "image", "video", "document"] as const;
 export type ModelCatalogInput = (typeof MODEL_CATALOG_INPUTS)[number];
 export const MODEL_CATALOG_THINKING_LEVELS = [...MODEL_DATA_THINKING_LEVELS] as const;
+export const MODEL_CATALOG_THINKING_LEVEL_MAP_KEYS = [
+  ...MODEL_DATA_THINKING_LEVEL_MAP_KEYS,
+] as const;
 export type ModelCatalogThinkingLevel = (typeof MODEL_CATALOG_THINKING_LEVELS)[number];
 export type ModelCatalogThinkingLevelMap = ModelDataThinkingLevelMap;
 

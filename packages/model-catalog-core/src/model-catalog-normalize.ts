@@ -16,7 +16,7 @@ import {
   MODEL_CATALOG_INPUTS as MODEL_CATALOG_INPUT_VALUES,
   MODEL_CATALOG_STATUSES as MODEL_CATALOG_STATUS_VALUES,
   MODEL_CATALOG_MAX_CONTEXT_WINDOWS,
-  MODEL_CATALOG_THINKING_LEVELS,
+  MODEL_CATALOG_THINKING_LEVEL_MAP_KEYS,
   isModelCatalogThinkingFormat,
   normalizeModelFamily,
   type ModelCatalog,
@@ -445,7 +445,7 @@ function normalizeModelCatalogModel(value: unknown): ModelCatalogModel | undefin
   const maxTokens = normalizePositiveNumber(value.maxTokens);
   const rawThinkingLevelMap = value.thinkingLevelMap;
   const normalizedThinkingLevelMap = isRecord(rawThinkingLevelMap)
-    ? normalizeCatalogFields(MODEL_CATALOG_THINKING_LEVELS, (level) => {
+    ? normalizeCatalogFields(MODEL_CATALOG_THINKING_LEVEL_MAP_KEYS, (level) => {
         const mapped = rawThinkingLevelMap[level];
         return mapped === null ? null : normalizeOptionalString(mapped);
       })
