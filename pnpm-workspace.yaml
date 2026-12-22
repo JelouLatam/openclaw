@@ -73,6 +73,11 @@ overrides:
   follow-redirects: 1.16.2
   defu: 6.1.7
   "dompurify@3": 3.5.0
+  # GHSA-wp8c-jm64-5g84 (CVE-2026-133245): parse5 <8.1.1 low-surrogate pairing DoS (via jsdom).
+  # parse5 8.1.1 needs entities 9; markdown-it only calls decodeHTMLStrict, so the
+  # Control UI bundle keeps one entities copy (its update cache rejects two).
+  "parse5@8": 8.1.1
+  "markdown-it@15>entities": 9.0.0
   fast-xml-parser: 5.11.2
   request: "npm:@cypress/request@4.0.1"
   request-promise: "npm:@cypress/request-promise@5.0.0"
