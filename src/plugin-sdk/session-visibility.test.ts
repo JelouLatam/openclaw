@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDeferred } from "../../test/helpers/promise.js";
 import { GatewayCredentialsRequiredError } from "../gateway/call.js";
 import { GatewayClientRequestError } from "../gateway/client.js";
@@ -267,6 +267,64 @@ it.each([
     });
     expect(checker.check({ key: "agent:ops-west:main" }).allowed).toBe(allowed);
   }
+});
+
+describe("OPENCLAW_ISOLATE_DIRECT_SESSIONS", () => {
+  const ana = "agent:atlas:slack:team:direct:u1";
+  const requester = `${ana}:thread:1.1`;
+  const bob = "agent:atlas:slack:team:direct:u2:thread:2.2";
+  const helper = "agent:atlas:subagent:h1";
+  const isolated = { ...createAgentToAgentPolicy({}), isolateDirect: true };
+  const check = (
+    requesterSessionKey: string,
+    row: Parameters<ReturnType<typeof rowChecker>["check"]>[0],
+    options: Partial<Parameters<typeof rowChecker>[0]> = {},
+  ) =>
+    rowChecker({ requesterSessionKey, visibility: "all", a2aPolicy: isolated, ...options }).check(
+      row,
+    ).allowed;
+
+  it.each([
+    ["another person's thread", requester, bob, false],
+    ["another person's plain DM", requester, "agent:atlas:direct:u2", false],
+    ["the same peer id on another channel", requester, "agent:atlas:whatsapp:direct:u1", false],
+    ["a DM from a dashboard chat", "agent:atlas:dashboard:d1", bob, false],
+    ["a DM from another agent", "agent:support:main", bob, false],
+    ["a DM from the main session", "agent:atlas:main", bob, false],
+    ["a main-session DM thread", requester, "agent:atlas:main:thread:3.3", false],
+    ["another thread of the same person", requester, `${ana}:thread:9.9`, true],
+    ["the current session", requester, requester, true],
+    ["a dashboard chat", requester, "agent:atlas:dashboard:d1", true],
+    ["a channel thread", requester, "agent:atlas:slack:channel:c1:thread:4.4", true],
+    ["another agent's session", requester, "agent:support:subagent:case-1", true],
+  ])("%s", (_name, from, key, allowed) => {
+    for (const action of ["history", "list", "status", "send"] as const) {
+      expect(check(from, { key }, { action })).toBe(allowed);
+    }
+  });
+
+  it("covers what a direct conversation spawned, except for its own requester", () => {
+    const row = { key: helper, childOwnerSessionKeys: [bob] };
+    expect(check(requester, row)).toBe(false);
+    expect(check("agent:atlas:dashboard:d1", { key: helper, spawnedBy: bob })).toBe(false);
+    expect(check(bob, row)).toBe(true);
+    expect(check(requester, { key: helper, childOwnerSessionKeys: [requester] })).toBe(true);
+  });
+
+  it("is off unless the environment turns it on", () => {
+    vi.stubEnv("OPENCLAW_ISOLATE_DIRECT_SESSIONS", "1");
+    cleanups.push(() => vi.unstubAllEnvs());
+    expect(createAgentToAgentPolicy({}).isolateDirect).toBe(true);
+    vi.stubEnv("OPENCLAW_ISOLATE_DIRECT_SESSIONS", "0");
+    expect(check(requester, { key: bob }, { a2aPolicy: createAgentToAgentPolicy({}) })).toBe(true);
+    expect(
+      rowChecker({ requesterSessionKey: requester, visibility: "all", a2aPolicy: isolated }).check({
+        key: bob,
+      }),
+    ).toEqual(
+      denied("Session history denied: the target is another person's direct conversation."),
+    );
+  });
 });
 
 describe("classifyLookupFailure", () => {

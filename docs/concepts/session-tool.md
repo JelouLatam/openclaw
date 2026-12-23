@@ -609,6 +609,14 @@ These scopes remain the read and control boundary. An explicit per-agent
 `tools.agentToAgent.send` match can permit only cross-agent sends under `self`,
 `tree`, or `agent`; it does not widen same-agent scope or authorize state watches.
 
+Set `OPENCLAW_ISOLATE_DIRECT_SESSIONS=1` on a Gateway that several people message
+to keep each person's direct conversations, and the sessions those spawned, out of
+session tools running in any other conversation, under every scope including `all`.
+Threads with the same person stay visible to each other. Pair it with a per-peer
+`session.dmScope`, because a session key names a person only then. It limits
+session tools, not files, memory, or operators, and it does not cover reading a
+spawned session by its exact key.
+
 The `agent` scope does not include children owned by another agent.
 Keep explicit `tree` when relying on its owned native/ACP child exception, or
 use the default `all` with the appropriate `tools.agentToAgent` policy. A sandboxed

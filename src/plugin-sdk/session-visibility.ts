@@ -216,6 +216,7 @@ export function createAgentToAgentPolicy(
   const matchesAllow = allow?.length ? compileAgentAllowMatcher(allow) : () => true;
   return {
     enabled,
+    ...(process.env.OPENCLAW_ISOLATE_DIRECT_SESSIONS === "1" ? { isolateDirect: true } : {}),
     matchesAllow,
     isAllowed: (requester, target) =>
       requester === target || (enabled && matchesAllow(requester) && matchesAllow(target)),
