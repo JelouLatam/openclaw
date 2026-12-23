@@ -22,7 +22,7 @@ describe("sessionChannelFaceName", () => {
     ],
     ["the channel without a name", { ...slack, kind: "direct" as const }, "Slack"],
     [
-      "the channel for a name of only symbols",
+      "the channel for a bare sigil",
       { ...slack, kind: "group" as const, conversation: "##" },
       "Slack",
     ],

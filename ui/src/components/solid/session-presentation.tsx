@@ -509,9 +509,7 @@ export function renderSessionLeadingState(props: {
   const hasIcon = createMemo(() => attentionIcon() || props.icon != null || Boolean(icon()));
   const child = createMemo(() => session().isChild && !props.trailingState);
   const hasOwner = createMemo(() => !child() && Boolean(props.ownerActor?.id?.trim()));
-  const channelFaceName = createMemo(() =>
-    child() || hasOwner() ? undefined : props.channelFaceName,
-  );
+  const channelFaceName = () => (child() ? undefined : props.channelFaceName);
   const hasFace = createMemo(() => hasOwner() || Boolean(channelFaceName()));
   const LeadFace = () => (
     <Show

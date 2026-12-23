@@ -49,7 +49,7 @@ export function SessionOwnerAvatar(props: {
 export function SessionChannelChip(props: { name: string }) {
   return (
     <span
-      class="session-owner-chip session-owner-chip--row session-owner-chip--channel"
+      class="session-owner-chip session-owner-chip--row"
       style={{ "--owner-hue": ownerHue(props.name) }}
       aria-hidden="true"
     >

@@ -179,7 +179,7 @@ export function registerSessionOwnershipAvatarTests() {
     await sidebar.updateComplete;
 
     const face = (key: string) =>
-      sidebar.querySelector(`[data-session-key="${key}"] .session-owner-chip--channel`);
+      sidebar.querySelector(`[data-session-key="${key}"] .session-owner-chip`);
     await waitForFast(() => expect(face(contact)?.textContent).toBe("DM"));
     expect(face(thread)?.textContent).toBe("S");
   });

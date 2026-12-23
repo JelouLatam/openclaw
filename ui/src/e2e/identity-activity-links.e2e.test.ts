@@ -8,6 +8,7 @@ import {
   createChatFlowE2eSuite,
   installMockGateway,
 } from "./chat-flow.test-support.ts";
+import { chooseSidebarOwner } from "./sidebar-session-menu.test-support.ts";
 
 const suite = createChatFlowE2eSuite();
 const pageOptions = {
@@ -101,6 +102,8 @@ suite.define(() => {
       await page.goto(controlUiSessionUrl(suite.server.baseUrl, selectedSessionKey));
       const sidebar = page.locator("openclaw-app-sidebar");
       const ownerTitle = sidebar.locator("#sidebar-session-owner-title");
+      // Ada owns the hovered row, so it is outside the default My sessions list.
+      await chooseSidebarOwner(page, "all");
       await expect.poll(() => ownerTitle.getAttribute("aria-label")).toBe("Owners: All owners");
       const row = page.locator(`.sidebar-recent-session[data-session-key="${sessionKey}"]`);
       const card = page.locator(".session-progress-hovercard");
