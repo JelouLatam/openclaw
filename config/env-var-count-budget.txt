@@ -27,4 +27,5 @@
 # OPENCLAW_RESTART_SCRIPT carries the legacy Windows Gateway's batch helper path into cmd.exe.
 # OPENCLAW_RELEASE_LAUNCHER_FORWARDED marks the cron launcher release-path handoff.
 # OPENCLAW_GATEWAY_MAX_PAYLOAD_MB (Jelou fork) raises the authenticated Gateway frame ceiling.
-466
+# OPENCLAW_ISOLATE_DIRECT_SESSIONS (Jelou fork, owner-approved) keeps direct conversations out of other conversations' session tools.
+467
