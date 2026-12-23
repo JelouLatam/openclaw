@@ -155,6 +155,7 @@ export const PLUGIN_HOOK_METADATA: Readonly<Record<PluginHookName, PluginHookMet
   // Policy hooks fail closed in the global runner. A bounded timeout turns a
   // stalled policy process into a denial instead of freezing the operation.
   before_tool_call: { modifyingTimeoutMs: 15_000 },
+  before_file_access: { modifyingTimeoutMs: 15_000 },
   after_tool_call: {},
   tool_result_persist: {},
   before_message_write: {},
@@ -756,6 +757,14 @@ type PluginHookBeforeInstallResult = {
 /** Result type for before_agent_run. Returns pass/block or void (= pass). */
 type PluginHookBeforeAgentRunResult = InputGateDecision | void;
 
+export type PluginHookBeforeFileAccessEvent = {
+  /** Canonical host path. The tool opens exactly this file or fails. */
+  path: string;
+  access: "read" | "write";
+};
+
+export type PluginHookBeforeFileAccessResult = { block?: boolean; blockReason?: string };
+
 export type PluginHookResolveExecEnvEvent = {
   sessionKey?: string;
   toolName: "exec";
@@ -823,6 +832,11 @@ export type PluginHookHandlerMap = PluginMessageHookHandlerMap & {
     PluginHookBeforeToolCallEvent,
     PluginHookToolContext,
     PluginHookBeforeToolCallResult
+  >;
+  before_file_access: AsyncPluginHook<
+    PluginHookBeforeFileAccessEvent,
+    Record<string, never>,
+    PluginHookBeforeFileAccessResult
   >;
   after_tool_call: AsyncPluginHook<PluginHookAfterToolCallEvent, PluginHookToolContext>;
   tool_result_persist: (

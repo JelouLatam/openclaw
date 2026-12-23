@@ -1,4 +1,4 @@
-import { readdir as fsReaddir, stat as fsStat } from "node:fs/promises";
+import { stat as fsStat } from "node:fs/promises";
 import * as os from "node:os";
 import { basename, dirname, isAbsolute, relative, resolve as resolvePath, sep } from "node:path";
 import type { Component, Keybinding, Text } from "@earendil-works/pi-tui";
@@ -15,6 +15,7 @@ import {
 } from "../../../media/media-reference.js";
 import { normalizeNativePathSeparators } from "../../../shared/ignore-rules.js";
 import { levenshteinDistance } from "../../../shared/levenshtein-distance.js";
+import { listHostDirectory } from "../../host-file-access.js";
 import {
   getLanguageFromPath,
   highlightCode,
@@ -117,7 +118,7 @@ async function assertLocalReadableFile(filePath: string): Promise<void> {
 async function suggestLocalReadPaths(filePath: string): Promise<string[]> {
   let entries: string[];
   try {
-    entries = await fsReaddir(dirname(filePath));
+    entries = (await listHostDirectory(dirname(filePath))).map((entry) => entry.name);
   } catch (error) {
     if (hasErrnoCode(error, "ENOENT") || hasErrnoCode(error, "ENOTDIR")) {
       return [];

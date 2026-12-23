@@ -30,6 +30,7 @@ import type { ApplyPatchContainmentSource } from "./apply-patch-containment-hint
 import { createApplyPatchTool } from "./apply-patch.js";
 import type { ExecToolDefaults } from "./bash-tools.exec-types.js";
 import type { ProcessToolDefaults } from "./bash-tools.process.js";
+import { listAdmittedDirectory } from "./host-file-access.js";
 import type { ImageSanitizationLimits } from "./image-sanitization.js";
 import { createLazyExecTool } from "./lazy-exec-tool.js";
 import { createLazyProcessTool } from "./lazy-process-tool.js";
@@ -287,6 +288,13 @@ export function createCoreCodingTools(options: CoreCodingToolsOptions): AnyAgent
       : options.workspaceOnly && !sandbox
         ? {
             readDirectory: async (filePath) => {
+              const admitted = await listAdmittedDirectory(filePath, () => options.containmentRoot);
+              if (admitted) {
+                return admitted.map((entry) => ({
+                  name: entry.name,
+                  isDirectory: entry.isDirectory(),
+                }));
+              }
               const root = await fsRoot(options.containmentRoot);
               return (
                 await root.list(path.relative(options.containmentRoot, filePath), {
