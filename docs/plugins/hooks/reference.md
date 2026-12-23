@@ -90,7 +90,7 @@ The standard runner applies these defaults **per handler**:
 
 | Hooks                                                                                                          | Default timeout                     | On thrown error or timeout                                       |
 | -------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ---------------------------------------------------------------- |
-| `before_agent_run`, `before_tool_call`, `before_install`                                                       | 15 seconds                          | Block the run, tool call, or install                             |
+| `before_agent_run`, `before_tool_call`, `before_file_access`, `before_install`                                 | 15 seconds                          | Block the run, tool call, file, or install                       |
 | `before_channel_ingress`                                                                                       | 15 seconds                          | Refuse durable intake without logging policy exception contents  |
 | `before_agent_finalize`, `before_prompt_build`, `message_sending`, `reply_payload_sending`, `resolve_exec_env` | 15 seconds                          | Log and skip the failed handler; retain other successful results |
 | `agent_end`, `before_compaction`, `after_compaction`, `skill_changed`                                          | 30 seconds                          | Log and continue                                                 |
@@ -149,6 +149,7 @@ contracts above; a modifying hook is not an observation hook.
 | Hook                   | Kind               | Purpose                                                    |
 | ---------------------- | ------------------ | ---------------------------------------------------------- |
 | `before_tool_call`     | Modify / gate      | Rewrite tool params, block execution, or require approval  |
+| `before_file_access`   | Gate               | Refuse a host file a file tool is about to open            |
 | `after_tool_call`      | Observe            | Observe tool results, errors, and duration                 |
 | `resolve_exec_env`     | Modify             | Contribute plugin-owned environment variables to `exec`    |
 | `tool_result_persist`  | Sync modify        | Rewrite a toolResult message before transcript persistence |

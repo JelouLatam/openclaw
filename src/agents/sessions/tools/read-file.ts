@@ -13,6 +13,7 @@ import {
 import { runCommandBuffered } from "../../../process/exec.js";
 import { getSpawnBroker } from "../../../process/spawn-broker/context.js";
 import { withChildProcessOperation } from "../../../process/spawn-diagnostics.js";
+import { admitHostFile } from "../../host-file-access.js";
 import {
   captureReadFilePage,
   type ReadFilePage,
@@ -48,10 +49,13 @@ export async function readLocalFile(filePath: string, signal?: AbortSignal): Pro
 }
 
 export async function captureLocalReadFile(
-  filePath: string,
-  params: ReadFilePageParams,
+  requestedPath: string,
+  page: Omit<ReadFilePageParams, "anchored">,
   signal?: AbortSignal,
 ): Promise<ReadFilePage> {
+  const admitted = await admitHostFile(requestedPath, "read");
+  const filePath = admitted ?? requestedPath;
+  const params: ReadFilePageParams = admitted ? { ...page, anchored: true } : page;
   if (!requiresIsolatedRead(filePath)) {
     return captureReadFilePage(filePath, params, signal);
   }

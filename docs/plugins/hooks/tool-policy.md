@@ -315,6 +315,26 @@ Do not use this hook to enforce policy. As the
 rather than assuming an observation or delivery hook will reject the operation
 on failure.
 
+### File access hook
+
+`before_file_access` gates each host file that `read`, `write`, `edit`,
+`apply_patch`, and `ls` touch. A `before_tool_call` handler can check a path
+argument, but a process of the agent can point a symlink elsewhere between that
+check and the open. This hook closes that gap: `event.path` is canonical, and the
+tool opens exactly that file or fails.
+
+- `event.path`: the canonical host path, which may not exist yet for a write.
+- `event.access`: `"read"` or `"write"`. Creating a directory and deleting a file
+  are writes; listing a directory is a read.
+
+Return `{ block: true, blockReason }` to refuse the file. A thrown error or a
+timeout also refuses it. One tool call can ask several times, so keep handlers
+fast. The hook does not run for sandboxed tools or for media the Gateway loads,
+which verifies the opened file against its own roots.
+
+The guarantee against swapped links needs Linux. On other platforms the path is
+compared right before it is opened, which only narrows the window.
+
 ### Exec environment hook
 
 `resolve_exec_env` lets plugins contribute environment variables to OpenClaw

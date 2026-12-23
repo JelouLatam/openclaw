@@ -1,14 +1,21 @@
-import callbackFs from "node:fs";
+import callbackFs, { constants } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+import {
+  makeAnchoredDirectory,
+  openAnchoredFile,
+  withAnchoredPath,
+} from "../infra/anchored-path.js";
 import { openRootFile, type RootFileOpenResult } from "../infra/boundary-file-read.js";
+import { hasErrnoCode } from "../infra/errno.js";
 import { FsSafeError, root as fsRoot } from "../infra/fs-safe.js";
 import { decodeUtf8Input } from "../infra/utf8-input.js";
 import {
   captureAgentToolSourceExecutionGuard,
   runWithAgentToolSourceExecutionScope,
 } from "./agent-tool-source-execution-guard.js";
+import { admitHostFile, readAdmittedFile } from "./host-file-access.js";
 import { writeHostFile } from "./host-file-write.js";
 import {
   type MemoryWriteProvenanceObserver,
@@ -105,8 +112,14 @@ export async function resolvePatchFileOps(options: ApplyPatchFileOptions): Promi
     });
   }
 
+  const withHostAdmission = (base: PatchFileOps) =>
+    withPatchMemoryWriteProvenance(
+      options.memoryWriteProvenance,
+      admitPatchFiles(base, options, assertCurrent),
+    );
+
   if (options.workspaceOnly === false) {
-    return withPatchMemoryWriteProvenance(options.memoryWriteProvenance, {
+    return withHostAdmission({
       readFile: (filePath) =>
         runWithAgentToolSourceExecutionScope(assertCurrent, async () => {
           const buffer = await fs.readFile(filePath);
@@ -163,7 +176,7 @@ export async function resolvePatchFileOps(options: ApplyPatchFileOptions): Promi
   };
   // Rebase only the admitted root spelling. Root owns parent-alias resolution;
   // absolute paths keep a literal "~" component from becoming home expansion.
-  return withPatchMemoryWriteProvenance(options.memoryWriteProvenance, {
+  return withHostAdmission({
     readFile: (filePath) =>
       runWithAgentToolSourceExecutionScope(assertCurrent, async () => {
         const selectedRoot = await resolveHostRootAsync(containmentRoot, filePath);
@@ -227,6 +240,80 @@ export async function resolvePatchFileOps(options: ApplyPatchFileOptions): Promi
       });
     },
   });
+}
+
+/** Put plugin admission in front of host patch files; `base` runs only when no plugin asks. */
+function admitPatchFiles(
+  base: PatchFileOps,
+  options: ApplyPatchFileOptions,
+  assertCurrent: () => void,
+): PatchFileOps {
+  const containmentRoot =
+    options.workspaceOnly === false ? undefined : (options.root ?? options.cwd);
+  const admit = async (filePath: string, access: "read" | "write", keepFinalLink = false) =>
+    await admitHostFile(filePath, access, {
+      keepFinalLink,
+      within:
+        containmentRoot === undefined
+          ? undefined
+          : () => resolveHostRootAsync(containmentRoot, filePath),
+    });
+  const mkdirp = base.mkdirp;
+  return {
+    readFile: async (filePath) => {
+      const admitted = await admit(filePath, "read");
+      if (admitted === undefined) {
+        return await base.readFile(filePath);
+      }
+      const buffer = await readAdmittedFile(admitted);
+      assertCurrent();
+      return decodeUtf8Input(buffer, `File ${filePath}`);
+    },
+    writeFile: async (filePath, content) => {
+      const admitted = await admit(filePath, "write");
+      await (admitted === undefined
+        ? base.writeFile(filePath, content)
+        : writeHostFile(admitted, content, options.signal, admitted));
+    },
+    createFileExclusive: async (filePath, content) => {
+      const admitted = await admit(filePath, "write", true);
+      if (admitted === undefined) {
+        return await base.createFileExclusive(filePath, content);
+      }
+      assertCurrent();
+      const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL;
+      try {
+        const handle = await openAnchoredFile(admitted, flags, { createParents: true });
+        await handle.writeFile(content, "utf8").finally(() => handle.close());
+        return "created";
+      } catch (error) {
+        if (hasErrnoCode(error, "EEXIST")) {
+          return "exists";
+        }
+        throw error;
+      }
+    },
+    remove: async (filePath) => {
+      const admitted = await admit(filePath, "write", true);
+      if (admitted === undefined) {
+        return await base.remove(filePath);
+      }
+      assertCurrent();
+      await withAnchoredPath(admitted, (target) => fs.unlink(target));
+    },
+    ...(mkdirp
+      ? {
+          mkdirp: async (dir: string) => {
+            const admitted = await admit(dir, "write");
+            if (admitted === undefined) {
+              return await mkdirp(dir);
+            }
+            assertCurrent();
+            await makeAnchoredDirectory(admitted);
+          },
+        }
+      : {}),
+  };
 }
 
 function rethrowHostMutationError(error: unknown): never {

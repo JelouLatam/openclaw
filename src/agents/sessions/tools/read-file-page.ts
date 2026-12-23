@@ -1,8 +1,10 @@
+import { constants } from "node:fs";
 import { basename, dirname } from "node:path";
 import { root } from "@openclaw/fs-safe";
 import { readFileWindowFully } from "@openclaw/fs-safe/advanced";
 import { classifyAttachmentBytes } from "@openclaw/media-core/attachment-classify";
 import { FILE_TYPE_SNIFF_MAX_BYTES } from "@openclaw/media-core/mime";
+import { openAnchoredFile } from "../../../infra/anchored-path.js";
 import { createWindowsTextFileDecoder } from "../../../infra/windows-encoding.js";
 import { detectSupportedImageMimeType } from "../../utils/mime.js";
 import { createReadTextCapture, type ReadTextCapture } from "./read-text-capture.js";
@@ -11,7 +13,10 @@ import { DEFAULT_MAX_LINES } from "./truncate.js";
 export type ReadFilePageParams = Pick<
   Parameters<typeof createReadTextCapture>[0],
   "offset" | "cursor" | "limit" | "maxChars"
->;
+> & {
+  /** The path is canonical: fail when any part of it now leads elsewhere. */
+  anchored?: true;
+};
 export type ReadFilePage = { buffer: Buffer; text?: ReadTextCapture };
 
 /** Runs in the admitted reader process, never opening a state-file handle in the Gateway. */
@@ -21,15 +26,20 @@ export async function captureReadFilePage(
   signal?: AbortSignal,
 ): Promise<ReadFilePage> {
   signal?.throwIfAborted();
-  const directory = await root(dirname(filePath));
-  const opened = await directory.open(basename(filePath), {
-    symlinks: "follow-parents-within-root",
-    hardlinks: "allow",
-  });
+  const handle = params.anchored
+    ? await openAnchoredFile(filePath, constants.O_RDONLY)
+    : (
+        await (
+          await root(dirname(filePath))
+        ).open(basename(filePath), {
+          symlinks: "follow-parents-within-root",
+          hardlinks: "allow",
+        })
+      ).handle;
   try {
     // Virtual files can report zero or stale sizes; only a read establishes EOF.
     const prefix = Buffer.allocUnsafe(FILE_TYPE_SNIFF_MAX_BYTES);
-    const count = await readFileWindowFully(opened.handle, prefix, 0, { signal });
+    const count = await readFileWindowFully(handle, prefix, 0, { signal });
     const buffer = prefix.subarray(0, count);
     if (buffer.length < FILE_TYPE_SNIFF_MAX_BYTES) {
       return { buffer };
@@ -37,7 +47,7 @@ export async function captureReadFilePage(
     const mime = detectSupportedImageMimeType(buffer);
     const attachment = mime ? undefined : await classifyAttachmentBytes({ buffer });
     if (mime || attachment?.class === "image") {
-      return { buffer: await opened.handle.readFile() };
+      return { buffer: await handle.readFile() };
     }
     if (attachment?.class === "document") {
       return { buffer };
@@ -65,10 +75,7 @@ export async function captureReadFilePage(
       const chunk =
         position < buffer.length
           ? buffer.subarray(position, Math.min(position + 64 * 1024, buffer.length))
-          : window.subarray(
-              0,
-              await readFileWindowFully(opened.handle, window, position, { signal }),
-            );
+          : window.subarray(0, await readFileWindowFully(handle, window, position, { signal }));
       if (chunk.length === 0) {
         decode();
         break;
@@ -81,6 +88,6 @@ export async function captureReadFilePage(
     }
     return { buffer, text: selected.finish(complete) };
   } finally {
-    await opened.handle.close();
+    await handle.close();
   }
 }

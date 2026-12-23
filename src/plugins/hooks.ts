@@ -1167,6 +1167,11 @@ export function createHookRunner(
       shouldStop: (result) => result.block === true,
       terminalLabel: "block=true",
     }),
+    runBeforeFileAccess: bindModifyingHook("before_file_access", {
+      mergeResults: (acc, next) => (acc?.block === true ? acc : next),
+      shouldStop: (result) => result.block === true,
+      terminalLabel: "block=true",
+    }),
     runResolveExecEnv,
     hasHooks: <K extends PluginHookName>(hookName: K, ctx?: Partial<HookContext<K>>): boolean =>
       registry.typedHooks.some(

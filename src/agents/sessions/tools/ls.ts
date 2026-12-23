@@ -1,7 +1,7 @@
-import { readdir } from "node:fs/promises";
 import { racePromiseWithAbortSignal } from "../../../infra/abort-signal.js";
 import type { DirectoryEntry } from "../../../infra/directory-entries.js";
 import { toErrorObject } from "../../../infra/errors.js";
+import { listHostDirectory } from "../../host-file-access.js";
 import type { AgentTool } from "../../runtime/index.js";
 import { bindAgentToolReplaySafety } from "../../tool-replay-safety.js";
 import { toolResultFitsBudget, type ToolResultBudget } from "../../tool-result-limits.js";
@@ -28,7 +28,7 @@ export interface LsOperations {
 
 const defaultLsOperations: LsOperations = {
   readDirectory: async (absolutePath) =>
-    (await readdir(absolutePath, { withFileTypes: true })).map((entry) => ({
+    (await listHostDirectory(absolutePath)).map((entry) => ({
       name: entry.name,
       isDirectory: entry.isDirectory(),
     })),
