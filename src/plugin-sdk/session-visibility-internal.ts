@@ -19,6 +19,7 @@ import {
   isSubagentSessionKey,
   resolveAgentIdFromSessionKey,
 } from "../routing/session-key.js";
+import { parseThreadSessionSuffix } from "../sessions/session-key-utils.js";
 
 type GatewayCaller = typeof defaultCallGateway;
 
@@ -34,6 +35,8 @@ export type SessionVisibilityDecisionPolicy = {
   isAllowed: (requesterAgentId: string, targetAgentId: string) => boolean;
   /** Undefined inherits visibility; true/false is an explicit outbound-only decision. */
   resolveSendAccess?: (requesterAgentId: string, targetAgentId: string) => boolean | undefined;
+  /** OPENCLAW_ISOLATE_DIRECT_SESSIONS=1: one person's direct conversation stays out of everyone else's. */
+  isolateDirect?: boolean;
 };
 export type SessionVisibilityDecisionRow = {
   key: string;
@@ -49,6 +52,7 @@ export type SessionVisibilityDenialReason =
   | "agent_to_agent_not_allowed"
   | "agent_to_agent_send_not_allowed"
   | "cross_agent_visibility_restricted"
+  | "direct_session_isolated"
   | "incognito_session"
   | "invocation_agent_scope_restricted"
   | "session_ownership_lookup_failed_credentials"
@@ -121,6 +125,40 @@ function rowOwnedByRequester(
   );
 }
 
+/**
+ * The conversation with one person that a session key belongs to, shared by its threads.
+ * Threads of the shared main session are direct messages too, but the key names no person:
+ * each one is its own conversation.
+ */
+function directConversationOf(sessionKey: string): string | undefined {
+  const key = normalizeLowercaseStringOrEmpty(sessionKey);
+  if (/^agent:[^:]+:main:thread:./.test(key)) {
+    return key;
+  }
+  const base = parseThreadSessionSuffix(key).baseSessionKey ?? key;
+  return /^agent:[^:]+:(?:[^:]+:){0,2}(?:direct|dm):./.test(base) ? base : undefined;
+}
+
+/** The target, or the conversation that spawned it, belongs to a person other than the requester's. */
+function isForeignDirectSession(
+  row: SessionVisibilityDecisionRow,
+  requesterSessionKey: string,
+): boolean {
+  if (rowOwnedByRequester(row, requesterSessionKey)) {
+    return false;
+  }
+  const requester = directConversationOf(requesterSessionKey);
+  const lineage = row.childOwnerSessionKeys ?? [
+    row.ownerSessionKey,
+    row.spawnedBy,
+    row.parentSessionKey,
+  ];
+  return [row.key, ...lineage].some((key) => {
+    const conversation = key ? directConversationOf(key) : undefined;
+    return conversation !== undefined && conversation !== requester;
+  });
+}
+
 /** Core-private policy owner; public SDK wrappers only render this decision. */
 export function createSessionVisibilityDecisionChecker(params: SessionVisibilityDecisionParams): {
   check: (row: SessionVisibilityDecisionRow) => SessionVisibilityDecision;
@@ -137,6 +175,17 @@ export function createSessionVisibilityDecisionChecker(params: SessionVisibility
       }
       const isRequesterSession =
         targetSessionKey === params.requesterSessionKey || targetSessionKey === "current";
+      if (
+        params.a2aPolicy.isolateDirect &&
+        !isRequesterSession &&
+        isForeignDirectSession(row, params.requesterSessionKey)
+      ) {
+        return denied(
+          "direct_session_isolated",
+          ["env.OPENCLAW_ISOLATE_DIRECT_SESSIONS"],
+          ["requesterSessionKey", "targetSessionKey"],
+        );
+      }
       let targetAgentId = normalizeLowercaseStringOrEmpty(row.agentId);
       if (
         !targetAgentId &&
@@ -295,6 +344,8 @@ export function renderSessionVisibilityDenial(
       return `${actionPrefix(params.action)} visibility is restricted to the current session (tools.sessions.visibility=self).`;
     case "tree_visibility_restricted":
       return `${actionPrefix(params.action)} visibility is restricted to the current session tree (tools.sessions.visibility=tree).`;
+    case "direct_session_isolated":
+      return `${actionPrefix(params.action)} denied: the target is another person's direct conversation.`;
     case "session_ownership_lookup_failed_transient":
       return lookupFailedDenialMessage(params.action, "transient");
     case "session_ownership_lookup_failed_credentials":
