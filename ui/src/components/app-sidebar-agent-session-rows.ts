@@ -229,12 +229,9 @@ export function projectSidebarAgentSessionRows({
   const promotedRows = collectPromotedMainChildRows({
     rows: sessionCandidateRows,
     childKeysByParent,
-    archivedFilter: host.sessionsStatusFilter,
     mainSessionKeys,
     scopedRootKeys,
-    showCron: host.sessionsShowCron,
-    showSystem: host.sessionsShowSystem,
-    showExternal: host.sessionsShowExternal,
+    ...visibilityOptions,
   });
   for (const row of promotedRows) {
     if (!scopedRootKeys.has(row.key)) {

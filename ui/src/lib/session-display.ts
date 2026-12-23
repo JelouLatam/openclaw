@@ -72,13 +72,12 @@ export function resolveChannelSessionInfo(
 export function isExternalSessionRow(
   row: Pick<GatewaySessionRow, "key" | "channel" | "createdVia" | "isMain">,
 ): boolean {
-  if (row.isMain === true || isDashboardSessionKey(row.key)) {
-    return false;
-  }
   return (
-    row.createdVia === "channel" ||
-    row.createdVia === "run" ||
-    resolveChannelSessionInfo(row.key, row.channel).channelSession
+    !row.isMain &&
+    !isDashboardSessionKey(row.key) &&
+    (row.createdVia === "channel" ||
+      row.createdVia === "run" ||
+      resolveChannelSessionInfo(row.key, row.channel).channelSession)
   );
 }
 
