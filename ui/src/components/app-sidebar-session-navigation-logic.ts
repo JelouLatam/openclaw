@@ -113,11 +113,8 @@ function compareSidebarSessionRowsByCreatedAt(
   const createdAtA = asNonNegativeFiniteNumber(a.createdAt) ?? null;
   const createdAtB = asNonNegativeFiniteNumber(b.createdAt) ?? null;
   if (createdAtA !== null || createdAtB !== null) {
-    if (createdAtA === null) {
-      return 1;
-    }
-    if (createdAtB === null) {
-      return -1;
+    if (createdAtA === null || createdAtB === null) {
+      return createdAtA === null ? 1 : -1;
     }
     const byCreatedAt = createdAtB - createdAtA;
     if (byCreatedAt !== 0) {
@@ -146,6 +143,7 @@ export function buildSidebarSessionNavigationState(input: {
   sessionsAgentId: string | null;
   showCron: boolean;
   showSystem: boolean;
+  showExternal: boolean;
   statusFilter: SidebarSessionStatusFilter;
   compareSessions: (a: SessionRow, b: SessionRow) => number;
   highlightCurrentSession: boolean;
@@ -172,6 +170,7 @@ export function buildSidebarSessionNavigationState(input: {
     sessionKey: input.routeSessionKey,
     showCron: input.showCron,
     showSystem: input.showSystem,
+    showExternal: input.showExternal,
     archivedFilter: input.statusFilter,
     compareSessions: input.compareSessions,
   });

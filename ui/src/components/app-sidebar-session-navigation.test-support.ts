@@ -38,6 +38,7 @@ export function projectSidebarSession(
     sessionsAgentId: null,
     showCron: false,
     showSystem: false,
+    showExternal: false,
     statusFilter: "active",
     compareSessions: () => 0,
     highlightCurrentSession: options.highlightCurrentSession === true,

@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import { installMockGateway, waitForControlUiRoute } from "../test-helpers/control-ui-e2e.ts";
 import { createControlUiSessionRow } from "../test-helpers/control-ui-session-fixtures.ts";
 import { createControlUiE2eSuite } from "./control-ui-e2e-suite.test-support.ts";
+import { showExternalSidebarSessions } from "./sidebar-navigation.test-support.ts";
 
 const suite = createControlUiE2eSuite({ name: "Control UI hidden session rows" });
 const dmKey = "agent:main:whatsapp:atlas:direct:synthetic-peer";
@@ -28,6 +29,7 @@ suite.define(() => {
             ),
           });
         });
+        await showExternalSidebarSessions(page);
         const now = Date.now();
         const gateway = await installMockGateway(page, {
           operatorScopes: scopes,

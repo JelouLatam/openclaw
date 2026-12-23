@@ -175,6 +175,8 @@ export function registerSessionOwnershipAvatarTests() {
     ];
 
     const { sidebar } = await mountSidebar(gateway, harness.sessions);
+    // Channel rows stay out of the default list.
+    sidebar.sessionsShowExternal = true;
     harness.publishList({ result, agentId: "main" });
     await sidebar.updateComplete;
 

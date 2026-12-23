@@ -4,6 +4,7 @@ import {
 } from "../../../src/shared/session-list-visibility.ts";
 import type { GatewaySessionRow } from "../api/types.ts";
 import { activeSessionAgentStatus } from "../lib/session-attention.ts";
+import { isExternalSessionRow } from "../lib/session-display.ts";
 import {
   sessionMatchesArchivedFilter,
   type SessionArchivedFilter,
@@ -152,6 +153,7 @@ export function collectPromotedMainChildRows(input: {
   scopedRootKeys: ReadonlySet<string>;
   showCron: boolean;
   showSystem: boolean;
+  showExternal: boolean;
   archivedFilter: SessionArchivedFilter;
 }): GatewaySessionRow[] {
   const parents = new Set([...input.mainSessionKeys].map(normalizeDefaultMainSessionAliasForUi));
@@ -173,6 +175,7 @@ export function collectPromotedMainChildRows(input: {
       !isSubagentSessionKey(row.key) &&
       sessionMatchesArchivedFilter(row, input.archivedFilter) &&
       (input.showCron || !isCronSessionDisplayKey(row.key)) &&
-      (input.showSystem || !isSystemCreatedSessionRow(row)),
+      (input.showSystem || !isSystemCreatedSessionRow(row)) &&
+      (input.showExternal || !isExternalSessionRow(row)),
   );
 }

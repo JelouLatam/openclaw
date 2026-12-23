@@ -10,6 +10,7 @@ import {
 } from "../../../../src/shared/session-list-visibility.ts";
 import type { GatewayHelloOk } from "../../api/gateway.ts";
 import type { GatewaySessionRow, SessionsListResult } from "../../api/types.ts";
+import { isExternalSessionRow } from "../session-display.ts";
 import { parseCatalogSessionKey } from "./catalog-key.ts";
 import {
   isUiGlobalSessionKey,
@@ -36,6 +37,7 @@ type SessionNavigationInput = {
   hello?: GatewayHelloOk | null;
   showCron?: boolean;
   showSystem?: boolean;
+  showExternal?: boolean;
   archivedFilter?: SessionArchivedFilter;
   compareSessions?: (a: GatewaySessionRow, b: GatewaySessionRow) => number;
 };
@@ -157,6 +159,7 @@ type VisibleSessionRowOptions = {
   filterByAgent?: boolean;
   showCron?: boolean;
   showSystem?: boolean;
+  showExternal?: boolean;
   archivedFilter?: SessionArchivedFilter;
 };
 
@@ -181,6 +184,7 @@ export function sessionMatchesVisibleSessionScope(
     row.isDock !== true &&
     (options.showCron === true || !isCronSessionDisplayKey(row.key)) &&
     (options.showSystem === true || !isSystemCreatedSessionRow(row)) &&
+    (options.showExternal === true || !isExternalSessionRow(row)) &&
     (!options.filterByAgent ||
       isSessionKeyTiedToAgent(row.key, options.agentId, options.defaultAgentId))
   );
@@ -271,6 +275,7 @@ export function resolveSessionNavigation(input: SessionNavigationInput) {
     filterByAgent: shouldFilterByAgent,
     showCron: input.showCron,
     showSystem: input.showSystem,
+    showExternal: input.showExternal,
     archivedFilter: input.archivedFilter,
   }).toSorted(input.compareSessions ?? compareSessionRowsByUpdatedAt);
   // The sidebar is the session list, not a recent-session preview. Keep every

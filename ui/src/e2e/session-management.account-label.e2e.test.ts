@@ -12,6 +12,7 @@ import {
   createSessionManagementE2eSuite,
   trimmedTextContents,
 } from "./session-management.test-support.ts";
+import { showExternalSidebarSessions } from "./sidebar-navigation.test-support.ts";
 
 const suite = createSessionManagementE2eSuite();
 const defaultKey = "agent:main:telegram:direct:42";
@@ -24,6 +25,7 @@ function gatewayDirectRow(key: string, updatedAt: number, accountId?: string) {
 
 async function openDirectSession(page: Page, paired = false) {
   const key = paired ? defaultKey : cardsKey;
+  await showExternalSidebarSessions(page);
   await ui.installSessionRows(
     page,
     [...(paired ? [gatewayDirectRow(defaultKey, 2)] : []), gatewayDirectRow(cardsKey, 1, "cards")],

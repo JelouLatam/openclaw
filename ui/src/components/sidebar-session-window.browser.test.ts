@@ -21,6 +21,7 @@ it("preserves measured two-line row heights when layout invalidation does not re
   const scroller = sidebar.querySelector<HTMLElement>(".sidebar-shell__body")!;
   scroller.style.cssText = "height:500px;flex:none;overflow:auto";
   sidebar.connected = true;
+  sidebar.sessionsShowExternal = true;
   sidebar.sessionsShowPreview = false;
   const rows = () =>
     [...sidebar.querySelectorAll<HTMLElement>(".sidebar-recent-session")].toSorted(

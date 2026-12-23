@@ -6,6 +6,7 @@ import {
   storeSidebarSessionsShowCron,
   storeSidebarSessionsShowPreview,
   storeSidebarSessionsShowSystem,
+  storeSidebarSessionsShowExternal,
   type SidebarRecentSession,
   type SidebarSessionMutationScope,
   type SidebarSessionStatusFilter,
@@ -266,6 +267,12 @@ export function setSessionsShowPreview(organizer: SessionOrganizer, show: boolea
 export function setSessionsShowSystem(organizer: SessionOrganizer, show: boolean) {
   organizer.deps.sessionsShowSystem = show;
   storeSidebarSessionsShowSystem(show);
+  organizer.notify();
+}
+
+export function setSessionsShowExternal(organizer: SessionOrganizer, show: boolean) {
+  organizer.deps.sessionsShowExternal = show;
+  storeSidebarSessionsShowExternal(show);
   organizer.notify();
 }
 

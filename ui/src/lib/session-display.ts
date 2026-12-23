@@ -3,6 +3,7 @@ import {
   normalizeOptionalString,
 } from "@openclaw/normalization-core/string-coerce";
 import { sliceUtf16Safe } from "@openclaw/normalization-core/utf16-slice";
+import { isDashboardSessionKey } from "../../../src/sessions/session-key-utils.js";
 import { isCronSessionDisplayKey } from "../../../src/shared/session-list-visibility.ts";
 import type { GatewaySessionRow } from "../api/types.ts";
 import { t } from "../i18n/index.ts";
@@ -62,6 +63,23 @@ export function resolveChannelSessionInfo(
   const keyChannel = key.match(CHANNEL_SESSION_KEY_RE)?.[1];
   const channel = normalizeOptionalString(keyChannel) ?? normalizeOptionalString(rowChannel);
   return { channel, channelSession: Boolean(channel) };
+}
+
+/**
+ * Conversations that started outside the Control UI: chat channels, and CLI or API runs.
+ * Rows without recorded provenance stay discoverable unless their key names a channel.
+ */
+export function isExternalSessionRow(
+  row: Pick<GatewaySessionRow, "key" | "channel" | "createdVia" | "isMain">,
+): boolean {
+  if (row.isMain === true || isDashboardSessionKey(row.key)) {
+    return false;
+  }
+  return (
+    row.createdVia === "channel" ||
+    row.createdVia === "run" ||
+    resolveChannelSessionInfo(row.key, row.channel).channelSession
+  );
 }
 
 type SessionWorktreeDisplayRow = {
