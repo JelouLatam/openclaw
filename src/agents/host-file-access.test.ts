@@ -1,3 +1,4 @@
+import { once } from "node:events";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -129,19 +130,22 @@ describe.each([false, true])("before_file_access (confined: %s)", (confined) => 
       guard(refuseSecret);
       const flipped = path.join(workspace, "flip");
       await fs.symlink(path.join(workspace, "own"), flipped);
+      // Terminating a thread that never yields can take many seconds; it ends by itself.
+      const stop = new Int32Array(new SharedArrayBuffer(4));
       const worker = new Worker(
         `const fs = require("node:fs");
-         const { flipped, targets } = require("node:worker_threads").workerData;
+         const { flipped, targets, stop } = require("node:worker_threads").workerData;
          targets.forEach((target, index) => fs.symlinkSync(target, flipped + index));
-         for (let turn = 0; ; turn++) {
+         for (let turn = 0; Atomics.load(stop, 0) === 0; turn++) {
            fs.symlinkSync(targets[turn % 2], flipped + ".next");
            fs.renameSync(flipped + ".next", flipped);
          }`,
         {
           eval: true,
-          workerData: { flipped, targets: [secret, path.join(workspace, "own")] },
+          workerData: { flipped, targets: [secret, path.join(workspace, "own")], stop },
         },
       );
+      const stopped = once(worker, "exit");
       const { read, ls, write, patch } = tools(confined);
       await fs.writeFile(path.join(secret, "only-secret"), "");
       const answers: string[] = [];
@@ -166,7 +170,8 @@ describe.each([false, true])("before_file_access (confined: %s)", (confined) => 
           }
         }
       } finally {
-        await worker.terminate();
+        Atomics.store(stop, 0, 1);
+        await stopped;
       }
       expect(served).toBeGreaterThan(0);
       expect(answers.filter((answer) => /TOP-SECRET|only-secret/u.test(answer))).toEqual([]);
