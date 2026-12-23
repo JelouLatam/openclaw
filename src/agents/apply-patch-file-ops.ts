@@ -284,7 +284,11 @@ function admitPatchFiles(
       const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL;
       try {
         const handle = await openAnchoredFile(admitted, flags, { createParents: true });
-        await handle.writeFile(content, "utf8").finally(() => handle.close());
+        try {
+          await handle.writeFile(content, "utf8");
+        } finally {
+          await handle.close();
+        }
         return "created";
       } catch (error) {
         if (hasErrnoCode(error, "EEXIST")) {
