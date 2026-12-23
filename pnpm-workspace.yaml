@@ -78,6 +78,9 @@ overrides:
   # Control UI bundle keeps one entities copy (its update cache rejects two).
   "parse5@8": 8.1.1
   "markdown-it@15>entities": 9.0.0
+  # CVE-2026-145164, CVE-2026-145165: domutils <4.1.0 getFeed() OOM and removeSubsets() CPU
+  # exhaustion (via linkedom > htmlparser2@10 and css-select).
+  domutils: 4.1.2
   fast-xml-parser: 5.11.2
   request: "npm:@cypress/request@4.0.1"
   request-promise: "npm:@cypress/request-promise@5.0.0"
