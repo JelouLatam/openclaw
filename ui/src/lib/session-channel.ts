@@ -97,6 +97,16 @@ function conversationLabel(channel: string, rawLabel: string | undefined): strin
   return normalizeOptionalString(label);
 }
 
+/** Name whose initials stand in for a channel row without a photo or a linked person. */
+export function sessionChannelFaceName(presentation: SessionChannelPresentation): string {
+  // A thread's conversation is its title ("Slack thread #general: …"), not a contact or a room.
+  // Room labels lead with "#" or "@", which would otherwise become the initial.
+  return (
+    (presentation.kind !== "thread" && presentation.conversation?.replace(/^[#@]+/, "")) ||
+    presentation.channelLabel
+  );
+}
+
 export function resolveSessionChannelPresentation(
   row: SessionChannelRow,
 ): SessionChannelPresentation | undefined {
