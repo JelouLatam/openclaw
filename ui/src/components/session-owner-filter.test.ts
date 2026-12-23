@@ -180,7 +180,11 @@ describe("sidebar owner filter", () => {
       ["write role", auth(["operator.sessions.write"], "write")],
       ["admin operator", auth(["operator.admin"])],
       ["legacy hello", {}],
-    ])("starts on All owners: %s", (_label, snapshot) => {
+    ])("starts on My sessions: %s", (_label, snapshot) => {
+      const { filter, host } = fixture(snapshot);
+      expect(host.sidebarSessionOwnerFilter()).toEqual(choice("profile-ada"));
+      expect(localStorage.length).toBe(0);
+      filter.set(null);
       expect(fixture(snapshot).host.sidebarSessionOwnerFilter()).toEqual(choice(null));
     });
   });
@@ -305,7 +309,7 @@ describe("sidebar owner filter", () => {
     update({ selfUser: { id: "profile-bob" } });
     expectOwner(host, null, true);
     update({}, "wss://two.example/ws");
-    expectOwner(host, null);
+    expectOwner(host, "profile-bob");
     filter.set("owner-two");
     update();
     update({ selfUser: { id: "profile-ada" } }, gatewayUrl);

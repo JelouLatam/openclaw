@@ -4,6 +4,7 @@ import { resolveControlUiAvatarAuth } from "../app/control-ui-auth.ts";
 import { gatewayPresentationScope } from "../app/gateway-presentation-scope.ts";
 import { presenceMatchesProfile, projectPresencePayload } from "../lib/presence-users.ts";
 import { t } from "../lib/reactive/i18n.ts";
+import { sessionChannelFaceName } from "../lib/session-channel.ts";
 import { formatSessionSnoozeWakeTime, isSessionSnoozed } from "../lib/sessions/session-snooze.ts";
 import type { CatalogBackingSessionDisplay } from "./app-sidebar-session-catalogs.ts";
 import type { SessionListHost } from "./app-sidebar-session-render-types.ts";
@@ -99,6 +100,13 @@ export function renderSidebarSessionIndicators(
       ? undefined
       : ownerActor(),
   );
+  // An unlinked channel sender has no profile to lead the row, so the conversation does.
+  const channelFaceName = createMemo(() => {
+    const presentation = readSession().channelPresentation;
+    return presentation && host().sessionOwnershipVisibility.avatars && !ownerActor()
+      ? sessionChannelFaceName(presentation)
+      : undefined;
+  });
   const gateway = createMemo(() => host().sessionDataContext?.gateway);
   const channelAvatarAuth = createMemo(() =>
     resolveControlUiAvatarAuth({
@@ -113,6 +121,9 @@ export function renderSidebarSessionIndicators(
     },
     get ownerActor() {
       return leadingOwner();
+    },
+    get channelFaceName() {
+      return channelFaceName();
     },
     get attribution() {
       return ownerAttribution();

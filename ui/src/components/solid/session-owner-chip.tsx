@@ -45,6 +45,21 @@ export function SessionOwnerAvatar(props: {
   );
 }
 
+/** Decorative: the row's title and channel subtitle already name the conversation. */
+export function SessionChannelChip(props: { name: string }) {
+  return (
+    <span
+      class="session-owner-chip session-owner-chip--row session-owner-chip--channel"
+      style={{ "--owner-hue": ownerHue(props.name) }}
+      aria-hidden="true"
+    >
+      <span class="session-owner-chip__initials">
+        {sessionOwnerInitials({ type: "human", label: props.name })}
+      </span>
+    </span>
+  );
+}
+
 export function SessionOwnerChip(props: SessionOwnerChipProps) {
   const owner = () => props.owner;
   const initials = () => (owner() ? sessionOwnerInitials(owner()!) : "");

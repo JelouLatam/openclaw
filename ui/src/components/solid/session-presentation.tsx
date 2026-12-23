@@ -31,7 +31,7 @@ import { createSessionRunVisibility as sessionRunVisibility } from "../session-r
 import { ChannelAvatar } from "./channel-avatar.tsx";
 import "../tooltip.ts";
 import { Icon, sessionIcon, sessionIconMask } from "./icon.tsx";
-import { SessionOwnerAvatar, SessionOwnerChip } from "./session-owner-chip.tsx";
+import { SessionChannelChip, SessionOwnerAvatar, SessionOwnerChip } from "./session-owner-chip.tsx";
 
 type SessionRunVisibility = typeof sessionRunVisibility;
 export { sessionRunVisibility };
@@ -474,6 +474,8 @@ function SessionIcon(props: { icon: string }) {
 export function renderSessionLeadingState(props: {
   session: SidebarRecentSession;
   ownerActor?: SessionCreatedActor | null;
+  /** Initials for a channel row that no person leads. */
+  channelFaceName?: string;
   attribution: "created" | "owned" | "archived";
   ownerViewing?: boolean;
   avatarAuth?: { authTokens: readonly string[]; authReady: boolean };
@@ -507,8 +509,17 @@ export function renderSessionLeadingState(props: {
   const hasIcon = createMemo(() => attentionIcon() || props.icon != null || Boolean(icon()));
   const child = createMemo(() => session().isChild && !props.trailingState);
   const hasOwner = createMemo(() => !child() && Boolean(props.ownerActor?.id?.trim()));
-  const OwnerChip = () => (
-    <Show when={hasOwner()}>
+  const channelFaceName = createMemo(() =>
+    child() || hasOwner() ? undefined : props.channelFaceName,
+  );
+  const hasFace = createMemo(() => hasOwner() || Boolean(channelFaceName()));
+  const LeadFace = () => (
+    <Show
+      when={hasOwner()}
+      fallback={
+        <Show when={channelFaceName()}>{(name) => <SessionChannelChip name={name()} />}</Show>
+      }
+    >
       <SessionOwnerChip
         owner={props.ownerActor}
         size="row"
@@ -535,17 +546,17 @@ export function renderSessionLeadingState(props: {
   const hasContent = createMemo(
     () =>
       (attentionIcon() || props.icon !== false) &&
-      (hasIcon() || Boolean(channelAvatarUrl()) || hasOwner()),
+      (hasIcon() || Boolean(channelAvatarUrl()) || hasFace()),
   );
   const showGlyph = createMemo(
     () =>
       hasIcon() ||
       (child() && !channelAvatarUrl()
         ? running()
-        : Boolean(channelAvatarUrl()) || hasOwner() || showRun()),
+        : Boolean(channelAvatarUrl()) || hasFace() || showRun()),
   );
   const content = (
-    <Switch fallback={<OwnerChip />}>
+    <Switch fallback={<LeadFace />}>
       <Match when={attentionIcon()}>
         <SessionAttentionIcon attention={session().attention} size={15} />
       </Match>
@@ -559,7 +570,7 @@ export function renderSessionLeadingState(props: {
           authTokens={props.avatarAuth?.authTokens ?? []}
           authReady={props.avatarAuth?.authReady ?? false}
         >
-          <OwnerChip />
+          <LeadFace />
         </ChannelAvatar>
       </Match>
     </Switch>
@@ -588,7 +599,7 @@ export function renderSessionLeadingState(props: {
         runningLabel={runningLabel()}
         background={background()}
         runVisibility={props.runVisibility}
-        circular={!hasIcon() && Boolean(channelAvatarUrl() || hasOwner())}
+        circular={!hasIcon() && Boolean(channelAvatarUrl() || hasFace())}
         ring={
           !hasIcon() && !channelAvatarUrl() && hasOwner() && stackedParticipants() > 0
             ? "pair"

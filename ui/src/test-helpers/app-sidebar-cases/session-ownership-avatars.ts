@@ -141,6 +141,49 @@ export function registerSessionOwnershipAvatarTests() {
     ).toBeNull();
   });
 
+  it("draws initials for a channel row that no person leads", async () => {
+    const { gateway } = createGatewayHarness({} as GatewayBrowserClient);
+    const contact = "agent:main:slack:default:direct:u0stranger";
+    const thread = "agent:main:slack:default:direct:u0stranger:thread:1766.42";
+    const harness = createSessionsHarness("main", ["agent:main:main", contact, thread]);
+    const result = harness.sessions.state.result!;
+    const row = (key: string) => result.sessions.find((entry) => entry.key === key)!;
+    const createdActor = {
+      type: "human" as const,
+      id: "U0STRANGER",
+      identity: {
+        type: "legacy" as const,
+        actorType: "human" as const,
+        source: null,
+        id: "U0STRANGER",
+      },
+    };
+    const origin = { provider: "slack", chatType: "direct" as const, from: "slack:U0STRANGER" };
+    Object.assign(row(contact), {
+      channel: "slack",
+      createdActor,
+      origin: { ...origin, label: "Daniela Martin" },
+    });
+    Object.assign(row(thread), {
+      channel: "slack",
+      createdActor,
+      origin: { ...origin, label: "Slack thread #D0CL: hola", threadId: "1766.42" },
+    });
+    result.owners = [
+      { type: "human", id: "profile-ada", label: "Ada" },
+      { type: "human", id: "profile-bob", label: "Bob" },
+    ];
+
+    const { sidebar } = await mountSidebar(gateway, harness.sessions);
+    harness.publishList({ result, agentId: "main" });
+    await sidebar.updateComplete;
+
+    const face = (key: string) =>
+      sidebar.querySelector(`[data-session-key="${key}"] .session-owner-chip--channel`);
+    await waitForFast(() => expect(face(contact)?.textContent).toBe("DM"));
+    expect(face(thread)?.textContent).toBe("S");
+  });
+
   it("uses agent faces while preserving human owner grapheme initials", async () => {
     for (const { type, label, expected } of [
       { type: "agent" as const, label: "Roboclaw", expected: null },
