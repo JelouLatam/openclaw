@@ -6,6 +6,7 @@ import {
   createChatFlowE2eSuite,
   installMockGateway,
 } from "./chat-flow.test-support.ts";
+import { showExternalSidebarSessions } from "./sidebar-navigation.test-support.ts";
 
 const suite = createChatFlowE2eSuite();
 const now = Date.now();
@@ -41,6 +42,7 @@ async function withSessions(
     await page.addInitScript(() => {
       localStorage.setItem("openclaw:sidebar:sessions:collapsed-sections", "[]");
     });
+    await showExternalSidebarSessions(page);
     const gateway = await installMockGateway(page, {
       sessionKey: sessions[0].key,
       sessions,

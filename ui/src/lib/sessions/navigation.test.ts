@@ -118,6 +118,37 @@ describe("resolveSessionNavigation", () => {
     expect(keys(direct)).toContain(heartbeatLane.key);
   });
 
+  it("hides channel and CLI sessions unless showExternal opts in", () => {
+    const web = [
+      session("main", { updatedAt: 900, isMain: true, createdVia: "channel" }),
+      session("dashboard:chat", { updatedAt: 800, createdVia: "operator" }),
+      // The Control UI owns dashboard keys, whatever created or last routed them.
+      session("dashboard:run", {
+        updatedAt: 700,
+        createdVia: "run",
+        channel: "slack",
+        label: "Follow-up",
+      }),
+      session("legacy", { updatedAt: 600 }),
+    ];
+    const external = [
+      session("slack:default:direct:u1:thread:1766.42", { updatedAt: 500, channel: "slack" }),
+      session("whatsapp:group:123@g.us", { updatedAt: 400 }),
+      session("bridge", { updatedAt: 300, createdVia: "channel" }),
+      session("cli-check", { updatedAt: 200, createdVia: "run", label: "cli-check" }),
+    ];
+    const rows = [...web, ...external];
+    const rowKeys = (list: GatewaySessionRow[]) => list.map((row) => row.key);
+    const sessionKey = "agent:main:dashboard:chat";
+
+    expect(keys(navigate(rows, { sessionKey }))).toEqual(rowKeys(web));
+    expect(keys(navigate(rows, { sessionKey, showExternal: true }))).toEqual(rowKeys(rows));
+    // An open external conversation keeps its row until the person leaves it.
+    expect(keys(navigate(rows, { sessionKey: external[0]!.key }))).toEqual(
+      rowKeys([...web, external[0]!]),
+    );
+  });
+
   it("keeps a selected dock conversation readable without adding it to the sidebar", () => {
     const dock = session("board-agent", { isDock: true });
     const navigation = navigate([session("chat"), dock], {

@@ -14,6 +14,7 @@ import {
   loadStoredSidebarSessionStatusFilter,
   loadStoredSidebarSessionsGrouping,
   loadStoredSidebarSessionsShowCron,
+  loadStoredSidebarSessionsShowExternal,
   loadStoredSidebarSessionsShowPreview,
   loadStoredSidebarSessionsShowSystem,
 } from "./app-sidebar-session-types.ts";
@@ -243,6 +244,7 @@ describe.runIf("__vitest_browser__" in globalThis)("sidebar session filter popov
       }
       await tabTo("switch", "Show automation sessions");
       await tabTo("switch", "Show system sessions");
+      await tabTo("switch", "Show channel and CLI sessions");
       await tabTo("button", "Group by: Custom groups");
       await userEvent.keyboard(forward);
       const choices = query('[role="listbox"][aria-label="Group by"]')!;
@@ -714,6 +716,7 @@ describe.runIf("__vitest_browser__" in globalThis)("sidebar session filter popov
       ["Show message preview", loadStoredSidebarSessionsShowPreview],
       ["Show automation sessions", loadStoredSidebarSessionsShowCron],
       ["Show system sessions", loadStoredSidebarSessionsShowSystem],
+      ["Show channel and CLI sessions", loadStoredSidebarSessionsShowExternal],
     ] as const) {
       const before = read();
       await page.getByRole("switch", { name, exact: true }).click();
@@ -727,6 +730,7 @@ describe.runIf("__vitest_browser__" in globalThis)("sidebar session filter popov
     expect(sidebar.sessionOwnerFilterId).toBeNull();
     expect(loadStoredSidebarSessionsShowCron()).toBe(false);
     expect(loadStoredSidebarSessionsShowSystem()).toBe(false);
+    expect(loadStoredSidebarSessionsShowExternal()).toBe(false);
     expect(loadStoredSidebarSessionsGrouping()).toBe("category");
     expect(loadStoredSidebarSessionSortMode()).toBe("updated");
     expect(loadStoredSidebarSessionsShowPreview()).toBe(false);

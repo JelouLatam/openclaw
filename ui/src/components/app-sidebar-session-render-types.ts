@@ -49,6 +49,7 @@ export interface SessionListHost {
   readonly sessionsShowCron: boolean;
   readonly sessionsShowPreview: boolean;
   readonly sessionsShowSystem: boolean;
+  readonly sessionsShowExternal: boolean;
   readonly sidebarNarrationLines: ReadonlyMap<string, string>;
   readonly sidebarTools: ReadonlyMap<string, SidebarToolActivity>;
   readonly sidebarObserverDigests: ReadonlyMap<string, SessionObserverDigest>;

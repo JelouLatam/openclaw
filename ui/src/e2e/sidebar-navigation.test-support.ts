@@ -27,6 +27,13 @@ export async function openHomeFullPage(page: Page, agentId = "main"): Promise<vo
   await waitForControlUiRoute(page, { pathname, routeId: "chat" });
 }
 
+/** Channel-row scenarios opt in: the default list only holds Control UI sessions. */
+export async function showExternalSidebarSessions(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    localStorage.setItem("openclaw:sidebar:sessions:show-external", "true");
+  });
+}
+
 /** Cross-owner scenarios choose All owners explicitly instead of broadening the default. */
 export async function selectAllSidebarSessions(page: Page): Promise<void> {
   await page.locator("#sidebar-session-owner-title").click();

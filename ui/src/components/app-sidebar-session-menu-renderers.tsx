@@ -26,6 +26,7 @@ import {
   setSessionsGrouping,
   setSessionsShowCron,
   setSessionsShowPreview,
+  setSessionsShowExternal,
   setSessionsShowSystem,
   setSessionsStatusFilter,
 } from "./session-organizer-menu.runtime.ts";
@@ -289,6 +290,7 @@ export function renderSidebarSessionSortMenuForMenus(
       countSidebarSessionFilters(host) > 0 ||
       host.sessionsShowCron ||
       host.sessionsShowSystem ||
+      host.sessionsShowExternal ||
       host.sessionsShowPreview ||
       host.effectiveSessionSortMode() !== DEFAULT_SIDEBAR_SESSION_SORT_MODE ||
       (!rosterMode() &&
@@ -349,6 +351,7 @@ export function renderSidebarSessionSortMenuForMenus(
                       setSessionsStatusFilter(host.sessionOrganizer, "active");
                       setSessionsShowCron(host.sessionOrganizer, false);
                       setSessionsShowSystem(host.sessionOrganizer, false);
+                      setSessionsShowExternal(host.sessionOrganizer, false);
                       setSessionsShowPreview(host.sessionOrganizer, false);
                       host.setSessionSortMode(DEFAULT_SIDEBAR_SESSION_SORT_MODE);
                       if (!rosterMode()) {
@@ -402,6 +405,12 @@ export function renderSidebarSessionSortMenuForMenus(
               () => t("sessionsView.showSystemSessions"),
               () => host.sessionsShowSystem,
               (show) => setSessionsShowSystem(host.sessionOrganizer, show),
+            )}
+            {switchItem(
+              "sidebar-sessions-external",
+              () => t("sessionsView.showExternalSessions"),
+              () => host.sessionsShowExternal,
+              (show) => setSessionsShowExternal(host.sessionOrganizer, show),
             )}
           </section>
           <section

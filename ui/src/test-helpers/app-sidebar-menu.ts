@@ -65,6 +65,7 @@ export async function activateSessionMenuValue(sidebar: SessionMenuHost, value: 
       "show-preview": "preview",
       "show-cron": "cron",
       "show-system": "system",
+      "show-external": "external",
     };
     menu.querySelector<HTMLButtonElement>(`#sidebar-sessions-${ids[value]}`)!.click();
   } else {

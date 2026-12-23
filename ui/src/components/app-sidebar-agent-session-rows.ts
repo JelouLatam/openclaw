@@ -42,6 +42,7 @@ type AgentSessionRowsHost = {
   selectedAgentMainSessionKey(agentId: string): string;
   readonly sessionsShowCron: boolean;
   readonly sessionsShowSystem: boolean;
+  readonly sessionsShowExternal: boolean;
   readonly sessionsStatusFilter: SidebarSessionStatusFilter;
   readonly sessionInvolvingMeFilterActive: boolean;
 };
@@ -87,6 +88,7 @@ export function projectSidebarAgentSessionRows({
     filterByAgent: !allAgents,
     showCron: host.sessionsShowCron,
     showSystem: host.sessionsShowSystem,
+    showExternal: host.sessionsShowExternal,
     archivedFilter: host.sessionsStatusFilter,
   } as const;
   const visibility = projectSidebarArchiveVisibility({
@@ -227,11 +229,9 @@ export function projectSidebarAgentSessionRows({
   const promotedRows = collectPromotedMainChildRows({
     rows: sessionCandidateRows,
     childKeysByParent,
-    archivedFilter: host.sessionsStatusFilter,
     mainSessionKeys,
     scopedRootKeys,
-    showCron: host.sessionsShowCron,
-    showSystem: host.sessionsShowSystem,
+    ...visibilityOptions,
   });
   for (const row of promotedRows) {
     if (!scopedRootKeys.has(row.key)) {

@@ -1,11 +1,7 @@
-import {
-  isCronSessionDisplayKey,
-  isSystemCreatedSessionRow,
-} from "../../../src/shared/session-list-visibility.ts";
 import type { GatewaySessionRow } from "../api/types.ts";
 import { activeSessionAgentStatus } from "../lib/session-attention.ts";
 import {
-  sessionMatchesArchivedFilter,
+  sessionMatchesListFilters,
   type SessionArchivedFilter,
 } from "../lib/sessions/navigation.ts";
 import {
@@ -152,6 +148,7 @@ export function collectPromotedMainChildRows(input: {
   scopedRootKeys: ReadonlySet<string>;
   showCron: boolean;
   showSystem: boolean;
+  showExternal: boolean;
   archivedFilter: SessionArchivedFilter;
 }): GatewaySessionRow[] {
   const parents = new Set([...input.mainSessionKeys].map(normalizeDefaultMainSessionAliasForUi));
@@ -171,8 +168,6 @@ export function collectPromotedMainChildRows(input: {
       promoted.has(row.key) &&
       !input.scopedRootKeys.has(row.key) &&
       !isSubagentSessionKey(row.key) &&
-      sessionMatchesArchivedFilter(row, input.archivedFilter) &&
-      (input.showCron || !isCronSessionDisplayKey(row.key)) &&
-      (input.showSystem || !isSystemCreatedSessionRow(row)),
+      sessionMatchesListFilters(row, input),
   );
 }

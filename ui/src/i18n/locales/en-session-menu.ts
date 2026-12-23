@@ -125,6 +125,7 @@ const catalog = {
     emptyGroupsNever: "Never",
     showCronSessions: "Show automation sessions",
     showSystemSessions: "Show system sessions",
+    showExternalSessions: "Show channel and CLI sessions",
     newGroup: "New group",
     moveToGroupMenu: "Move to group",
     moveToGroupMenuCount: "Move {count} to group",

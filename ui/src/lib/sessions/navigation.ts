@@ -10,6 +10,7 @@ import {
 } from "../../../../src/shared/session-list-visibility.ts";
 import type { GatewayHelloOk } from "../../api/gateway.ts";
 import type { GatewaySessionRow, SessionsListResult } from "../../api/types.ts";
+import { isExternalSessionRow } from "../session-display.ts";
 import { parseCatalogSessionKey } from "./catalog-key.ts";
 import {
   isUiGlobalSessionKey,
@@ -36,6 +37,7 @@ type SessionNavigationInput = {
   hello?: GatewayHelloOk | null;
   showCron?: boolean;
   showSystem?: boolean;
+  showExternal?: boolean;
   archivedFilter?: SessionArchivedFilter;
   compareSessions?: (a: GatewaySessionRow, b: GatewaySessionRow) => number;
 };
@@ -157,6 +159,7 @@ type VisibleSessionRowOptions = {
   filterByAgent?: boolean;
   showCron?: boolean;
   showSystem?: boolean;
+  showExternal?: boolean;
   archivedFilter?: SessionArchivedFilter;
 };
 
@@ -170,17 +173,31 @@ export function sessionMatchesArchivedFilter(
   return (row.archived === true) === (archivedFilter === "archived");
 }
 
+/** The Filter & sort choices every sidebar root obeys, wherever it hangs in the tree. */
+export function sessionMatchesListFilters(
+  row: GatewaySessionRow,
+  options: Pick<
+    VisibleSessionRowOptions,
+    "archivedFilter" | "showCron" | "showSystem" | "showExternal"
+  >,
+): boolean {
+  return (
+    sessionMatchesArchivedFilter(row, options.archivedFilter) &&
+    (options.showCron || !isCronSessionDisplayKey(row.key)) &&
+    (options.showSystem || !isSystemCreatedSessionRow(row)) &&
+    (options.showExternal || !isExternalSessionRow(row))
+  );
+}
+
 export function sessionMatchesVisibleSessionScope(
   row: GatewaySessionRow,
   options: VisibleSessionRowOptions,
 ): boolean {
   return (
-    sessionMatchesArchivedFilter(row, options.archivedFilter) &&
+    sessionMatchesListFilters(row, options) &&
     row.kind !== "global" &&
     row.kind !== "unknown" &&
     row.isDock !== true &&
-    (options.showCron === true || !isCronSessionDisplayKey(row.key)) &&
-    (options.showSystem === true || !isSystemCreatedSessionRow(row)) &&
     (!options.filterByAgent ||
       isSessionKeyTiedToAgent(row.key, options.agentId, options.defaultAgentId))
   );
@@ -265,13 +282,11 @@ export function resolveSessionNavigation(input: SessionNavigationInput) {
       ? { ...(selectedSession ?? { kind: "direct", updatedAt: null }), key: currentSessionKey }
       : undefined;
   const sortedSessions = filterVisibleSessionRows(input.result?.sessions ?? [], {
+    ...input,
     currentSessionKey: currentSessionKey || undefined,
     agentId: selectedAgentId,
     defaultAgentId,
     filterByAgent: shouldFilterByAgent,
-    showCron: input.showCron,
-    showSystem: input.showSystem,
-    archivedFilter: input.archivedFilter,
   }).toSorted(input.compareSessions ?? compareSessionRowsByUpdatedAt);
   // The sidebar is the session list, not a recent-session preview. Keep every
   // active row in its sorted slot so selecting a session never reshuffles or

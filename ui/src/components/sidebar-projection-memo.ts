@@ -52,6 +52,7 @@ export type SidebarProjectionHost = {
   readonly sessionsEmptyGroupsMode: SidebarEmptyGroupsMode;
   readonly sessionsShowCron: boolean;
   readonly sessionsShowSystem: boolean;
+  readonly sessionsShowExternal: boolean;
   readonly sessionsShowPreview: boolean;
   readonly sidebarEntries: readonly string[];
   readonly sidebarLiveActivity: boolean;
@@ -117,6 +118,7 @@ export function sidebarNavigationInputs(
     host.sessionProjection.createdOrderRevision,
     host.sessionsShowCron,
     host.sessionsShowSystem,
+    host.sessionsShowExternal,
     host.sessionsStatusFilter,
     host.resolveSessionAttention,
     host.storedOutboxes,
@@ -240,6 +242,7 @@ export function projectSidebarNavigation(
     sessionsAgentId: host.sessionData.sessionsAgentId,
     showCron: host.sessionsShowCron,
     showSystem: host.sessionsShowSystem,
+    showExternal: host.sessionsShowExternal,
     statusFilter: host.sessionsStatusFilter,
     compareSessions,
     highlightCurrentSession: isSessionRouteId(host.activeRouteId) && !creating,

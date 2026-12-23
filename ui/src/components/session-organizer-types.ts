@@ -24,6 +24,7 @@ export interface SessionOrganizerDependencies {
   sessionsShowCron: boolean;
   sessionsShowPreview: boolean;
   sessionsShowSystem: boolean;
+  sessionsShowExternal: boolean;
   sessionsStatusFilter: SidebarSessionStatusFilter;
   clearSessionSelection(): void;
   findSidebarMenuSessionByKey(sessionKey: string): SidebarRecentSession | undefined;
