@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { expectDefined } from "@openclaw/normalization-core";
-import * as tar from "tar";
+import * as tar from "tar/raw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { backupRestoreCommand } from "../commands/backup-restore.js";
 import { backupVerifyCommand, verifyBackupArchive } from "../commands/backup-verify.js";
@@ -71,7 +71,7 @@ async function expectVerified(archive: string, runtime = createTestRuntime()) {
 async function extractArchive(state: OpenClawTestState, archive: BackupCreateResult) {
   const root = state.path("extract");
   await fs.mkdir(root, { recursive: true });
-  await tar.x({ file: archive.archivePath, gzip: true, cwd: root });
+  await tar.x({ file: archive.archivePath, cwd: root });
   return (entry: string) => path.join(root, entry);
 }
 

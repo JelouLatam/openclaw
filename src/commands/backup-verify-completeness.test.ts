@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import * as tar from "tar";
+import * as tar from "tar/raw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useAutoCleanupTempDirTracker } from "../../test/helpers/temp-dir.js";
 import { buildBackupArchivePath } from "../infra/backup-archive-path-policy.js";
@@ -20,9 +20,9 @@ import { backupVerifyCommand, verifyBackupArchive } from "./backup-verify.js";
 import { backupCreateCommand } from "./backup.js";
 import { createTestRuntime } from "./test-runtime-config-helpers.js";
 
-vi.mock("tar", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("tar")>();
-  return { ...actual, t: vi.fn(actual.t), x: vi.fn(actual.x) };
+vi.mock("tar/raw", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("tar/raw")>();
+  return { ...actual, list: vi.fn(actual.list), x: vi.fn(actual.x) };
 });
 
 const tempDirs = useAutoCleanupTempDirTracker(afterEach);
@@ -591,7 +591,7 @@ describe("archive PostgreSQL capsule verification", () => {
         archivePath: buildBackupArchivePath(fixture.archiveRoot, "/synthetic"),
       });
       await writeJson(archiveManifestPath, manifest);
-      const readsBefore = vi.mocked(tar.t).mock.calls.length;
+      const readsBefore = vi.mocked(tar.list).mock.calls.length;
       const extractsBefore = vi.mocked(tar.x).mock.calls.length;
       using removed = vi.spyOn(fs, "rm");
       await expect(
@@ -609,7 +609,7 @@ describe("archive PostgreSQL capsule verification", () => {
           ),
         ),
       ).resolves.toMatchObject({ ok: true });
-      expect(tar.t).toHaveBeenCalledTimes(readsBefore + 1);
+      expect(tar.list).toHaveBeenCalledTimes(readsBefore + 1);
       expect(tar.x).toHaveBeenCalledTimes(extractsBefore);
       if (globalImage) {
         expect(
@@ -685,7 +685,7 @@ describe("archive PostgreSQL capsule verification", () => {
               : /verification failed/,
       );
       expect(handles.filter((handle) => handle.fd !== -1)).toEqual([]);
-      expect(tar.t).toHaveBeenCalledTimes(readsBefore + 2);
+      expect(tar.list).toHaveBeenCalledTimes(readsBefore + 2);
       expect(tar.x).toHaveBeenCalledTimes(extractsBefore);
     },
   );

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { copyFileSync, cpSync, mkdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
-import * as tar from "tar";
+import * as tar from "tar/raw";
 
 export function copyDockerSchedulerHarness(root: string) {
   const scriptsDir = path.join(root, "scripts");
@@ -70,10 +70,10 @@ export function copyDockerSchedulerHarness(root: string) {
 
 export function packageArchiveBytes(packageDir: string): Buffer {
   // Sync tar buffers the complete tree; gzipSync closes its compressor before returning.
-  const bytes = tar
-    .c({ sync: true, cwd: path.dirname(packageDir) }, [path.basename(packageDir)])
-    .read();
-  assert(bytes);
+  const bytes = Buffer.concat([
+    ...tar.createSync({ cwd: path.dirname(packageDir) }, [path.basename(packageDir)]),
+  ]);
+  assert(bytes.length > 0);
   return gzipSync(bytes);
 }
 

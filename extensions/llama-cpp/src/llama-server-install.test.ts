@@ -7,7 +7,7 @@ import path from "node:path";
 import * as fileDurability from "@openclaw/fs-safe/durability";
 import JSZip from "jszip";
 import { createDeferred } from "openclaw/plugin-sdk/extension-shared";
-import * as tar from "tar";
+import * as tar from "tar/raw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createClosedChunkStream } from "../../test-support/streaming-error-response.js";
 
@@ -289,7 +289,7 @@ async function archiveFixture(
         )
       : [TEST_ARCHIVE_ROOT];
     // node-tar's async hard-link queue can close gzip twice for tiny fixtures.
-    tar.c({ file: archivePath, cwd: stage, gzip: true, sync: true }, entries);
+    tar.createSync({ file: archivePath, cwd: stage, gzip: true }, entries);
     bytes = await fs.readFile(archivePath);
   }
   const destDir = path.join(root, "dest");
