@@ -23,7 +23,7 @@ import {
   resolveProviderEntryApiKeyProfileReference,
 } from "../../../agents/model-auth-provider-config.js";
 import { resolveModelRuntimePolicy } from "../../../agents/model-runtime-policy.js";
-import { isConfiguredKeyAuthSource } from "../../../agents/provider-model-auth-source-plan.js";
+import { isAccountlessScheduledAuthSource } from "../../../agents/provider-model-auth-source-plan.js";
 import { prepareAgentRuntimeAuth } from "../../../agents/runtime-plan/prepare-auth.js";
 import { resolveSessionRuntimeOverrideForProvider } from "../../../agents/session-runtime-compat.js";
 import { quoteCliArg } from "../../../cli/quote-cli-arg.js";
@@ -316,10 +316,11 @@ export async function maybeRepairCronInferenceBindings(params: {
               context,
             }),
         });
-        // Synthetic, env and provider-config routes have no stored account to record; the
-        // runtime keeps such a job on that key and refuses it once a stored account is eligible.
+        // Synthetic, env, provider-config and declared AWS SDK routes have no stored account to
+        // record; the runtime keeps such a job on that route and refuses it once a stored account
+        // is eligible.
         const firstSource = currentAuth.attempts[0]?.plan.credentialSource;
-        if (isConfiguredKeyAuthSource(firstSource)) {
+        if (isAccountlessScheduledAuthSource(firstSource)) {
           continue;
         }
         if (firstSource?.kind === "direct") {

@@ -13,7 +13,10 @@ import {
 } from "../../model-auth.js";
 import { OPENAI_PROVIDER_ID } from "../../openai-routing.js";
 import type { PreparedModelRuntimeSnapshot } from "../../prepared-model-runtime.js";
-import { isConfiguredKeyAuthSource } from "../../provider-model-auth-source-plan.js";
+import {
+  isAccountlessScheduledAuthSource,
+  isConfiguredKeyAuthSource,
+} from "../../provider-model-auth-source-plan.js";
 import { buildAgentRuntimeAuthPlan } from "../../runtime-plan/auth.js";
 import {
   createPreparedRuntimeModelMaterializer,
@@ -215,8 +218,9 @@ export async function prepareEmbeddedRunAuthPlan(params: {
         "Connection recovery requires configured direct auth or a local no-auth transport.",
       );
     }
-    // Legacy jobs have no trustworthy account history. Their env or provider-config key is
-    // the only one they can use, so it keeps running; an eligible stored account needs adoption.
+    // Legacy jobs have no trustworthy account history. Their env or provider-config key, or the
+    // declared AWS SDK chain, is the only one they can use, so it keeps running; an eligible
+    // stored account needs adoption.
     const unrecorded =
       runParams.trigger === "cron" &&
       !runParams.authProfileBinding &&
@@ -226,7 +230,7 @@ export async function prepareEmbeddedRunAuthPlan(params: {
             const source = plan.credentialSource;
             return (
               source?.kind === "profile" ||
-              (source?.kind === "direct" && !isConfiguredKeyAuthSource(source))
+              (source?.kind === "direct" && !isAccountlessScheduledAuthSource(source))
             );
           })
         : undefined;
