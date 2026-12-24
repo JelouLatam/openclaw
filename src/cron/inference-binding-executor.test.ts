@@ -10,6 +10,7 @@ import {
   withOpenClawTestState,
   type OpenClawTestState,
 } from "../test-utils/openclaw-test-state.js";
+import { captureCronInferenceBinding } from "./inference-binding.runtime.js";
 
 const harness: AgentHarness = {
   id: "openclaw",
@@ -105,19 +106,25 @@ const bedrockModel: FixtureModel = {
 };
 
 // Stored-profile refusal is exercised through provider HTTP in auth-continuity.integration.
-it("refuses legacy adoption from ambient AWS SDK credentials at the auth boundary", async () => {
+it("creates and runs automations on the AWS SDK chain the config declares", async () => {
   await withAuthState(async (state) => {
-    const materialize = vi.spyOn(modelRuntime, "resolveModelAsync");
-    const stores = modelRuntime.createEmptyAgentDiscoveryStores();
+    const modelRef = `${bedrockModel.provider}/${bedrockModel.id}`;
+    const config = {
+      ...configFor(bedrockModel, { auth: "aws-sdk" }),
+      agents: { defaults: { model: { primary: modelRef } } },
+    };
+    // The chain has no stored account, so a new job records none.
     await expect(
-      prepareAuth(
-        state,
-        stores,
-        { config: configFor(bedrockModel, { auth: "aws-sdk" }) },
-        bedrockModel,
+      withPluginRuntimeGenerationScope(
+        { metadataSnapshot: createPluginMetadataSnapshotFixture() },
+        () => captureCronInferenceBinding({ cfg: config, agentId: "main" }),
       ),
-    ).rejects.toThrow("Automation has no recorded inference account");
-    expect(materialize).not.toHaveBeenCalled();
+    ).resolves.toBeUndefined();
+    const prepared = await prepareAuth(state, mockModel(bedrockModel), { config }, bedrockModel);
+    expect(prepared.preparedAuthAttempts).toMatchObject([
+      { kind: "direct", plan: { credentialSource: { kind: "direct", evidence: "aws-sdk" } } },
+    ]);
+    expect(prepared.lockedProfileId).toBeUndefined();
   });
 });
 

@@ -7,7 +7,7 @@ import {
 import { loadAuthProfileStoreWithoutExternalProfilesAsync } from "../agents/auth-profiles/store-runtime.js";
 import { hasSyntheticLocalProviderAuthConfig } from "../agents/model-auth-provider-config.js";
 import { resolveModelRuntimePolicy } from "../agents/model-runtime-policy.js";
-import { isConfiguredKeyAuthSource } from "../agents/provider-model-auth-source-plan.js";
+import { isAccountlessScheduledAuthSource } from "../agents/provider-model-auth-source-plan.js";
 import { prepareAgentRuntimeAuth } from "../agents/runtime-plan/prepare-auth.js";
 import { resolveSessionRuntimeOverrideForProvider } from "../agents/session-runtime-compat.js";
 import { resolveMergedModelProviderConfig } from "../config/model-provider-config.js";
@@ -149,7 +149,7 @@ async function describeCronInferenceMigration(
     }).attempts;
     const source = attempt?.plan.credentialSource;
     // Native or credentialless Codex login has no stored account to record.
-    if (isConfiguredKeyAuthSource(source) || (runtime === "codex" && source?.kind !== "profile")) {
+    if (isAccountlessScheduledAuthSource(source) || (runtime === "codex" && source?.kind !== "profile")) {
       return undefined;
     }
     return "cron: automation has no recorded inference account; run openclaw doctor --fix before its next scheduled run to migrate a clear stored account or see the explicit adoption needed. This is an account check, not a requirement to pin its model.";

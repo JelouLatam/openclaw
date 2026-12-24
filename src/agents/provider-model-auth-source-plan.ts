@@ -68,6 +68,22 @@ export function isConfiguredKeyAuthSource(
   );
 }
 
+/**
+ * A route a scheduled run may use without a recorded stored account: a configured key, or the
+ * AWS SDK credential chain the config declares (`auth: "aws-sdk"`). The chain has no stored
+ * account to record, so asking for one leaves its automations with no way to run.
+ */
+export function isAccountlessScheduledAuthSource(
+  source: ProviderModelAuthSourceClassification | { kind: "none" } | undefined,
+): boolean {
+  return (
+    isConfiguredKeyAuthSource(source) ||
+    (source?.kind === "direct" &&
+      source.evidence === "aws-sdk" &&
+      source.authorization === "declared")
+  );
+}
+
 /** Drops profile ids, modes, readiness, and cooldown state from a selected source. */
 export function classifyProviderModelAuthSource(
   source: ProviderModelAuthSource,
