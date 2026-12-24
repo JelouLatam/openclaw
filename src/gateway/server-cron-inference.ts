@@ -149,7 +149,10 @@ async function describeCronInferenceMigration(
     }).attempts;
     const source = attempt?.plan.credentialSource;
     // Native or credentialless Codex login has no stored account to record.
-    if (isAccountlessScheduledAuthSource(source) || (runtime === "codex" && source?.kind !== "profile")) {
+    if (
+      isAccountlessScheduledAuthSource(source) ||
+      (runtime === "codex" && source?.kind !== "profile")
+    ) {
       return undefined;
     }
     return "cron: automation has no recorded inference account; run openclaw doctor --fix before its next scheduled run to migrate a clear stored account or see the explicit adoption needed. This is an account check, not a requirement to pin its model.";
