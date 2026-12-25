@@ -224,6 +224,44 @@ export type ControlUiAccessory = {
   mount: ControlUiView<BoardGetParams>;
 };
 
+/** One repository a plugin offers in the new-session project picker. */
+export type ControlUiProjectCatalogItem = Readonly<{
+  /** Stable and unique in its catalog. */
+  id: string;
+  label: string;
+  /** `owner/name`; a project the Gateway already has for it opens instead of a new clone. */
+  repository: string;
+  /** Opened like a pasted URL, under the operator's own authority and the Gateway's clone rules. */
+  cloneUrl: string;
+  /** Second line. Search compares it along with the label and the repository. */
+  detail?: string;
+  badge?: string;
+  /** ISO time shown relative to now. */
+  activityAt?: string;
+}>;
+
+/**
+ * Leads the project picker with the repositories people here work on. It only
+ * arranges the picker: it grants no access and restricts none.
+ */
+export type ControlUiProjectCatalog = {
+  id: string;
+  /** Section heading, shown with the number of items. */
+  label: string;
+  /** Read on every presentation, in order; call `host.ui.invalidate()` when it changes. */
+  items: () => readonly ControlUiProjectCatalogItem[];
+  /** Rows shown before a search or `expandLabel`; all of them when absent. */
+  collapsedCount?: number;
+  /** The row that shows the rest. Required for `collapsedCount` to apply. */
+  expandLabel?: (count: number) => string;
+  /** Projects outside the catalog. `clones: false` leaves out the ones cloned from a URL. */
+  otherProjects?: { label?: string; clones?: boolean };
+  /** False leaves out the GitHub results of a search. */
+  publicSearch?: boolean;
+  /** A row that readies the search field for a Git URL. */
+  pasteUrlLabel?: string;
+};
+
 export type ControlUiWidget = {
   id: string;
   label: string;
@@ -348,6 +386,8 @@ export type ControlUiHost = {
     registerAction: (action: ControlUiAction) => ControlUiDisposer;
     registerAccessory: (accessory: ControlUiAccessory) => ControlUiDisposer;
     registerWidget: (widget: ControlUiWidget) => ControlUiDisposer;
+    /** Only one catalog leads the picker: the first by plugin and catalog ID. */
+    registerProjectCatalog: (catalog: ControlUiProjectCatalog) => ControlUiDisposer;
     registerInlineView: (view: ControlUiInlineView) => ControlUiDisposer;
     registerReplacement: (replacement: ControlUiReplacement) => ControlUiDisposer;
     /** Select an owned replacement, or restore the built-in view for this surface. */

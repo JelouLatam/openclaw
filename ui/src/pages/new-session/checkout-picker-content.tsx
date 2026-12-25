@@ -241,6 +241,8 @@ export function CheckoutPickerContent(props: {
   onConfirm: () => void;
 }) {
   const worktreeAvailable = () => props.params.place.worktreeAvailable();
+  const isolated = () =>
+    props.params.place.worktree || props.params.place.repositoryState.clonesOnCreate;
   const repositoryNotice = () =>
     props.params.place.repositoryState.refreshing
       ? t("common.refreshing")
@@ -264,7 +266,7 @@ export function CheckoutPickerContent(props: {
                   label: t("newSession.checkoutCurrent"),
                   icon: <Icon name="folder" />,
                   sub: branches()?.headBranch,
-                  checked: !props.params.place.worktree,
+                  checked: !isolated(),
                   disabled:
                     props.params.place.remotePlacement ||
                     Boolean(props.params.place.currentCheckoutUnavailableReason),
@@ -281,7 +283,7 @@ export function CheckoutPickerContent(props: {
                   value: "worktree",
                   label: t("newSession.checkoutWorktree"),
                   icon: <Icon name="gitBranch" />,
-                  checked: props.params.place.worktree,
+                  checked: isolated(),
                   disabled: !worktreeAvailable(),
                   title: worktreeAvailable()
                     ? undefined

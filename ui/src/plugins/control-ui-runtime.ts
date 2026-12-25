@@ -61,6 +61,7 @@ const UI_CAPABILITY_BY_CONTRIBUTION = {
   actions: "action",
   accessories: "accessory",
   widgets: "widget",
+  projectCatalogs: "accessory",
   inlineViews: "inline",
   replacements: "replacement",
 } as const satisfies Record<
@@ -413,6 +414,7 @@ export class ControlUiPluginRuntime implements ControlUiPluginCapability {
         replacements: new Map(),
         accessories: new Map(),
         widgets: new Map(),
+        projectCatalogs: new Map(),
         inlineViews: new Map(),
       },
       selections: new Map<ControlUiSurface, string | null>(),

@@ -4,6 +4,7 @@ import {
   affects,
   createMemo,
   createOptimistic,
+  createSignal,
   Errored,
   For,
   Loading,
@@ -29,10 +30,14 @@ import { PickerNavigation, pickerOptionRef } from "./picker-navigation.ts";
 import { createPickerScrollRef, PickerSkeleton } from "./picker.tsx";
 import { PlaceBrowser } from "./place-browser.tsx";
 import { disambiguate } from "./place-labels.ts";
+import { CatalogAction, CatalogRows } from "./project-catalog-section.tsx";
+import { filterCatalogItems, repositoryOfUrl, type ProjectCatalogView } from "./project-catalog.ts";
 import { projectCloneInput } from "./project-chip.ts";
 import type { ProjectChipProps } from "./project-chip.tsx";
 
-export function ProjectPickerContent(props: ProjectChipProps) {
+export function ProjectPickerContent(
+  props: ProjectChipProps & { catalog?: ProjectCatalogView | null },
+) {
   const navigation = useContext(PickerNavigation);
   const browseRef = pickerOptionRef();
   const applyFolder = (folder: string) => {
@@ -50,13 +55,32 @@ export function ProjectPickerContent(props: ProjectChipProps) {
   const deviceFolderIcon = <Icon name="folder" />;
   const workspaceIcon = <Icon name="folder" />;
   const cloneIcon = <Icon name="book" />;
+  // Native terminals open folders, never a repository.
+  const catalog = () => (props.nativeTerminal ? null : (props.catalog ?? null));
+  const catalogRecent = (recent: (typeof props.state.repositoryRecents)[number]) => {
+    const repository =
+      recent.kind === "repository"
+        ? repositoryOfUrl(recent.url)
+        : props.params.place.browser.projects
+            .find((project) => project.id === recent.projectId)
+            ?.repositoryIdentity?.toLowerCase();
+    return repository ? catalog()?.byRepository.get(repository) : undefined;
+  };
+  const catalogRecents = createMemo(() => [
+    ...new Set(props.state.repositoryRecents.flatMap((recent) => catalogRecent(recent) ?? [])),
+  ]);
+  const [catalogExpanded, setCatalogExpanded] = createSignal(false);
+  const [pastingUrl, setPastingUrl] = createSignal(false);
+  let searchInput: HTMLInputElement | undefined;
   const view = createMemo(() => {
     const folder = props.params.place.folder.trim();
     const workspace = props.params.place.workspacePath();
     const cloneInput = projectCloneInput(props.params.place.browser.projectQuery);
     const query = props.params.place.browser.projectQuery.trim();
     const browseNeedsAdmin = !props.params.place.browseAvailable() && !props.params.place.isAdmin();
-    const recentItems = props.state.recents;
+    const recentItems = props.state.recents.filter(
+      (recent) => recent.kind === "folder" || !catalogRecent(recent),
+    );
     const recentSuffixes = disambiguate(recentItems, (recent) => recent.displayName, [
       (recent) => (recent.kind === "folder" ? parentFolderDisplayName(recent.folder) : undefined),
       (recent) => (recent.kind === "folder" ? recent.folder : undefined),
@@ -79,6 +103,7 @@ export function ProjectPickerContent(props: ProjectChipProps) {
         : t("newSession.gateway");
     const projectSearchAvailable =
       !props.nativeTerminal &&
+      catalog()?.catalog.publicSearch !== false &&
       canCallGatewayMethod(
         props.params.context?.gateway.snapshot,
         "projects.searchRemote",
@@ -191,15 +216,30 @@ export function ProjectPickerContent(props: ProjectChipProps) {
   const localProjects = createMemo(() => {
     // Retired catalogs clear immediately; a live refresh keeps local filtering responsive.
     const accepted = !props.nativeTerminal && projectsReady() ? projects() : [];
+    const lead = catalog();
+    const others = lead
+      ? accepted.filter(
+          (project) =>
+            !lead.byRepository.has(project.repositoryIdentity?.toLowerCase() ?? "") &&
+            (lead.catalog.otherProjects?.clones !== false || project.source !== "cloned"),
+        )
+      : accepted;
     const query = view().query.toLowerCase().normalize("NFC");
     // Search only the display name and the identity projected by the Gateway, never origins or paths.
     return query
-      ? accepted.filter((project) =>
+      ? others.filter((project) =>
           [project.displayName, project.repositoryIdentity].some((value) =>
             value?.toLowerCase().normalize("NFC").includes(query),
           ),
         )
-      : accepted;
+      : others;
+  });
+  const catalogMatches = createMemo(() => filterCatalogItems(catalog()?.items ?? [], view().query));
+  const catalogRows = createMemo(() => {
+    const limit = catalog()?.catalog.expandLabel ? catalog()?.catalog.collapsedCount : undefined;
+    return limit === undefined || catalogExpanded() || view().query
+      ? catalogMatches()
+      : catalogMatches().slice(0, limit);
   });
   const checkoutSuffixes = createMemo(() =>
     disambiguate(localProjects(), (p) => JSON.stringify([p.displayName, p.repositoryIdentity]), [
@@ -294,12 +334,14 @@ export function ProjectPickerContent(props: ProjectChipProps) {
           <HeaderSearch
             class="new-session-page__project-search"
             label={t("newSession.projectSearchPlaceholder")}
+            placeholder={pastingUrl() ? "https://github.com/owner/name.git" : undefined}
             query={props.params.place.browser.projectQuery}
             autofocus="popover"
             disabled={props.params.submitting || props.params.pendingPlacement}
             inputProps={{ onCompositionEnd: recordCompositionEnd }}
             inputRef={(node) => {
               navigation?.inputRef(node);
+              searchInput = node;
               if (props.focus) {
                 props.focus.search = node;
               }
@@ -368,12 +410,22 @@ export function ProjectPickerContent(props: ProjectChipProps) {
                 submitting={props.params.submitting || props.params.pendingPlacement}
               />
             ) : undefined}
-            {(view().workspace && props.state.showWorkspace) || props.state.recents.length > 0 ? (
+            {(view().workspace && props.state.showWorkspace) ||
+            view().recentItems.length > 0 ||
+            catalogRecents().length > 0 ? (
               <MenuHeading
                 class="new-session-page__menu-title"
                 label={t("newSession.recentFolders")}
               />
             ) : undefined}
+            <CatalogRows
+              items={catalogRecents()}
+              prefix="catalog-recent"
+              query=""
+              projects={props.params.place.browser.projects}
+              canClone={view().projectAddAvailable}
+              params={props.params}
+            />
             {view().workspace && props.state.showWorkspace ? (
               <SessionMenuItem
                 item={{
@@ -389,7 +441,7 @@ export function ProjectPickerContent(props: ProjectChipProps) {
                 submitting={props.params.submitting}
               />
             ) : undefined}
-            {props.state.recents.length > 0 ? (
+            {view().recentItems.length > 0 ? (
               <>
                 <For
                   each={view().recentItems}
@@ -436,6 +488,34 @@ export function ProjectPickerContent(props: ProjectChipProps) {
                 </For>
               </>
             ) : undefined}
+            <Show when={!view().cloneInput && catalogMatches().length > 0 && catalog()}>
+              {(lead) => (
+                <>
+                  <MenuHeading
+                    class="new-session-page__menu-title"
+                    label={lead().catalog.label}
+                    trailing={
+                      <span class="oc-menu-heading__value">{String(catalogMatches().length)}</span>
+                    }
+                  />
+                  <CatalogRows
+                    items={catalogRows()}
+                    prefix="catalog"
+                    query={view().query}
+                    projects={props.params.place.browser.projects}
+                    canClone={view().projectAddAvailable}
+                    params={props.params}
+                  />
+                  <Show when={catalogRows().length < catalogMatches().length}>
+                    <CatalogAction
+                      value="catalog-expand"
+                      label={lead().catalog.expandLabel!(catalogMatches().length)}
+                      onSelect={() => setCatalogExpanded(true)}
+                    />
+                  </Show>
+                </>
+              )}
+            </Show>
             <Show when={projectCatalogError()}>
               <div class="new-session-page__project-error" role="alert">
                 {formatUiError(projectCatalogError())}
@@ -453,10 +533,17 @@ export function ProjectPickerContent(props: ProjectChipProps) {
                 </button>
               </div>
             </Show>
-            <Show when={!props.nativeTerminal && !view().cloneInput}>
+            <Show
+              when={
+                !props.nativeTerminal &&
+                !view().cloneInput &&
+                // The catalog already answered: an empty second section says nothing.
+                (catalogMatches().length === 0 || localProjects().length > 0)
+              }
+            >
               <MenuHeading
                 class="new-session-page__menu-title"
-                label={t("newSession.localProjects")}
+                label={catalog()?.catalog.otherProjects?.label ?? t("newSession.localProjects")}
               />
               <Show when={!projectsReady() && !projectCatalogError()}>
                 <PickerSkeleton />
@@ -513,6 +600,21 @@ export function ProjectPickerContent(props: ProjectChipProps) {
                 submitting={props.params.submitting}
               />
             ) : undefined}
+            <Show when={!view().cloneInput && view().projectAddAvailable}>
+              <Show when={catalog()?.catalog.pasteUrlLabel}>
+                {(label) => (
+                  <CatalogAction
+                    value="paste-url"
+                    label={label()}
+                    onSelect={() => {
+                      setPastingUrl(true);
+                      props.params.place.browser.changeProjectQuery("");
+                      searchInput?.focus();
+                    }}
+                  />
+                )}
+              </Show>
+            </Show>
             {!view().cloneInput && view().query.length >= 2 && view().projectSearchAvailable ? (
               <>
                 <MenuHeading
