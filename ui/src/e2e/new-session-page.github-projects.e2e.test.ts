@@ -364,7 +364,7 @@ suite.define(() => {
         const checkoutTrigger = page.locator("#new-session-checkout-trigger");
         if (missingCheckout) {
           await pollVisible(checkoutTrigger).toBe(true);
-          await pollLocatorText(checkoutTrigger).toContain("Current checkout");
+          await pollLocatorText(checkoutTrigger).toContain("New worktree");
         }
         await checkoutTrigger.click();
         await page
