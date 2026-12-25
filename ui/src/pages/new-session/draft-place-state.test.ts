@@ -94,6 +94,27 @@ it("shows and submits New worktree for a restored managed clone folder", async (
   expect(createParams(state, "Inspect the clone")).toMatchObject({ cwd: folder, worktree: true });
 });
 
+it("shows New worktree for a repository the Gateway will clone, which isolates it itself", () => {
+  const { state, browser } = createRepositoryFixture();
+  onTestFinished(() => browser.disconnect());
+  expect(state.repositoryState.clonesOnCreate).toBe(false);
+
+  state.selectRemoteProject(REMOTE_PROJECT);
+  expect(state.repositoryState.clonesOnCreate).toBe(true);
+  expect(state.currentCheckoutUnavailableReason).toBe(
+    "Use an isolated worktree for this project and agent",
+  );
+  // An explicit base would skip the Gateway's fetch of the latest commit.
+  const params = createParams(state, "Inspect it");
+  expect(params).toMatchObject({ projectGitUrl: REMOTE_PROJECT.cloneUrl });
+  expect(params).not.toHaveProperty("worktreeBaseRef");
+
+  // A device or cloud places the repository itself.
+  state.selectDevice("desktop");
+  expect(state.repositoryState.clonesOnCreate).toBe(false);
+  expect(state.currentCheckoutUnavailableReason).toBeUndefined();
+});
+
 const cloudProfile: DraftCloudProfile = {
   id: "aws",
   providerId: "crabbox",

@@ -7,6 +7,7 @@ import type {
   ControlUiNavigationItem,
   ControlUiPage,
   ControlUiPanel,
+  ControlUiProjectCatalog,
   ControlUiReplacement,
   ControlUiSurface,
   ControlUiWidget,
@@ -29,6 +30,7 @@ export type ControlUiContributions = {
   actions: ControlUiAction;
   accessories: ControlUiAccessory;
   widgets: ControlUiWidget;
+  projectCatalogs: ControlUiProjectCatalog;
   inlineViews: Parameters<ControlUiHost["ui"]["registerInlineView"]>[0];
   replacements: ControlUiReplacement;
 };

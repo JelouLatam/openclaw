@@ -209,6 +209,7 @@ Its id must match the plugin manifest. Register contributions through
 | `registerAccessory`                     | Session header content.                                                                                                                 |
 | `registerInlineView`                    | Data-populated native views in the chat transcript.                                                                                     |
 | `registerWidget`                        | Native dashboard widget views.                                                                                                          |
+| `registerProjectCatalog`                | Repositories that lead the new-session project picker.                                                                                  |
 | `registerReplacement`                   | `workspace`, `session-list`, `composer`, `transcript`, or `tool-result`.                                                                |
 
 Panels can supply an optional `icon` with a fixed host icon-registry name, such as

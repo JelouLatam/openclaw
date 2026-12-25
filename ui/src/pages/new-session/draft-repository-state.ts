@@ -144,7 +144,7 @@ export class DraftRepositoryStateOwner {
       return undefined;
     }
     if (!snapshot.selectedProject) {
-      return this.requiresWorktree ? "worktree" : undefined;
+      return this.requiresWorktree || this.clonesOnCreate ? "worktree" : undefined;
     }
     const options = this.checkoutOptions;
     if (!this.matchesProjectCheckout() || !options || options === "loading") {
@@ -187,6 +187,16 @@ export class DraftRepositoryStateOwner {
     if (!this.matchesProjectCheckout()) {
       this.load();
     }
+  }
+
+  /**
+   * The Gateway will clone this repository and open the session in a worktree of
+   * that clone. It decides so itself: the draft sends `worktree` only when the
+   * operator chose a branch or a name for it.
+   */
+  get clonesOnCreate(): boolean {
+    const { remotePlacement, remoteProject } = this.read();
+    return remoteProject !== null && !remotePlacement;
   }
 
   private get requiresWorktree(): boolean {

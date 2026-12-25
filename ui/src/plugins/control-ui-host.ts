@@ -405,6 +405,7 @@ export function createControlUiPluginHost(
       registerAction: (value) => runtime.register(owner, "actions", value),
       registerAccessory: (value) => runtime.register(owner, "accessories", value),
       registerWidget: (value) => runtime.register(owner, "widgets", value),
+      registerProjectCatalog: (value) => runtime.register(owner, "projectCatalogs", value),
       registerInlineView: (value) => {
         if (!isPluginInlineViewVersion(value.version)) {
           throw new Error("Inline view version must be an integer from 1 to 65535.");

@@ -36,6 +36,8 @@ export function resolveProjectChip(params: {
 }): Readonly<{
   label: string;
   recents: readonly Exclude<ProjectRecent, { kind: "project" }>[];
+  /** Repositories and projects, which only a plugin's catalog can name. */
+  repositoryRecents: readonly Exclude<ProjectRecent, { kind: "folder" }>[];
   showWorkspace: boolean;
 }> {
   const folder = params.folder.trim();
@@ -52,6 +54,9 @@ export function resolveProjectChip(params: {
             ? pathDisplayName(folder)
             : pathDisplayName(params.workspace) || t("newSession.folderPlaceholder"),
     recents: normalizedQuery ? [] : params.recents.filter((recent) => recent.kind !== "project"),
+    repositoryRecents: normalizedQuery
+      ? []
+      : params.recents.filter((recent) => recent.kind !== "folder"),
     showWorkspace:
       !normalizedQuery ||
       pathDisplayName(params.workspace).toLowerCase().normalize("NFC").includes(normalizedQuery),

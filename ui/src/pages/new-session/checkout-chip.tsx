@@ -23,7 +23,12 @@ export function CheckoutChip(props: {
     if (place.worktree && !place.remoteRepository && worktreeName) {
       return t("newSession.checkoutWorktreeNamed", { name: worktreeName });
     }
-    if (destination !== "cloud" && !place.remoteRepository && !place.worktree) {
+    if (
+      destination !== "cloud" &&
+      !place.remoteRepository &&
+      !place.worktree &&
+      !place.repositoryState.clonesOnCreate
+    ) {
       return (
         (place.repository.kind === "git" ? place.repository.headBranch : undefined) ||
         t("newSession.checkoutCurrent")
@@ -35,7 +40,8 @@ export function CheckoutChip(props: {
         : place.remoteRepository
           ? (["newSession.checkoutRepository", "newSession.checkoutRepositoryFrom"] as const)
           : (["newSession.checkoutWorktree", "newSession.checkoutWorktreeFrom"] as const);
-    return place.baseRef ? t(labels[1], { branch: place.baseRef }) : t(labels[0]);
+    const baseRef = place.repositoryState.clonesOnCreate && !place.worktree ? "" : place.baseRef;
+    return baseRef ? t(labels[1], { branch: baseRef }) : t(labels[0]);
   });
   let popover!: PopoverHandle;
   let confirmPending = false;
