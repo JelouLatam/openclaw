@@ -745,7 +745,7 @@ console.log(JSON.stringify({ first, firstReads, nextReads: reads - firstReads, e
     ),
     { name: "ip-address", version: "10.7.2", required: "10.7.4", npmVersion: "12.2.1" },
     // npm ships its own tar, so the workspace tar override cannot apply to the bundled copy.
-    { name: "tar", version: "7.5.22", required: "8.0.5", npmVersion: "12.2.3" },
+    { name: "tar", version: "7.5.22", required: "8.1.12", npmVersion: "12.2.3" },
   ])(
     "limits the npm@$npmVersion bundled exception for $name to its approved occurrence",
     ({ name, version, required, npmVersion }) => {
