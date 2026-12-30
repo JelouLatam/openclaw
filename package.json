@@ -2505,7 +2505,7 @@
     "qrcode": "1.5.4",
     "rastermill": "0.4.1",
     "semver": "7.8.5",
-    "tar": "8.0.5",
+    "tar": "8.1.12",
     "tslog": "5.4.0",
     "typebox": "1.4.3",
     "undici": "8.12.3",
@@ -2582,5 +2582,5 @@
   "engines": {
     "node": ">=24.16.0 <25 || >=26.1.0"
   },
-  "packageManager": "pnpm@12.25.0+sha512.5ae84b4f20b22cdce716e887766b1bf019275115c85ea9bb668b788af35c100ce737d07ad427f1425a47c165ec8500c6635cfb68f9eeb71691dc885d4800ddf1"
+  "packageManager": "pnpm@12.29.0+sha512.deae9ae2928a517c74b622f46829a861265c024d8a26f0900d551a894f026951b8c3a8bfa09cccda152d354adae29fdea33667f67ad6b19c079450a5239a2871"
 }
